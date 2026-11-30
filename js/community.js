@@ -3,6 +3,7 @@ import * as api from "./api.js";
 import * as agg from "./aggregate.js";
 import { renderHistogram, renderHourLines } from "./charts.js";
 import { renderList, renderTiles } from "./lists.js";
+import { state } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -18,7 +19,28 @@ function byHour(clock168) {
   return out.map((v) => v / total);
 }
 
+// Whether this visit's reader said to send their top artists (artist_ranks) to compare them: null until asked. Asked
+// before the page loads anything, unless they've shared (their summary already holds more than that)
+let compare = null;
+let lastPlays = null;
+$("community-compare").addEventListener("click", () => answer(true));
+$("community-skip").addEventListener("click", () => answer(false));
+function answer(yes) {
+  compare = yes;
+  $("community-ask").hidden = true;
+  renderCommunity(lastPlays);
+}
+
 export async function renderCommunity(plays) {
+  lastPlays = plays;
+  const ask = !!plays && compare === null && !state.shared;
+  $("community-ask").hidden = !ask;
+  if (ask) {
+    $("community-status").textContent = "";
+    $("community-body").hidden = $("community-empty").hidden = true;
+    return;
+  }
+  const sends = !!plays && (compare || state.shared);
   $("community-status").textContent = "Loading community stats…";
   $("community-status").classList.remove("error");
   let stats;
@@ -48,7 +70,7 @@ export async function renderCommunity(plays) {
   const myTop = plays ? agg.topArtists(plays, 500) : [];
   const myArtists = new Set(myTop.map((a) => a.name));
   const myTracks = plays ? new Set(agg.topTracks(plays, 500).map((t) => t.name + "\u0000" + t.artist)) : new Set();
-  const ranks = plays ? await api.artistRanks(myTop.slice(0, 50)).catch(() => []) : [];
+  const ranks = sends ? await api.artistRanks(myTop.slice(0, 50)).catch(() => []) : [];
 
   // Hours-weighted share of contributors who also listen to your top 50 artists
   let mainstream = null;
@@ -65,9 +87,9 @@ export async function renderCommunity(plays) {
     const variety = below(stats.artistCounts, mine.artists);
     tiles.push(
       { label: "Your listening time", value: topPct(hrs), sub: `more hours than ${Math.round(hrs * n)} of ${n} people` },
-      { label: "Your variety", value: topPct(variety), sub: `${mine.artists.toLocaleString()} artists, more than ${Math.round(variety * n)} of ${n} people` },
-      { label: "Mainstream score", value: `${Math.round(mainstream * 100)}`, sub: "share of people who know your artists" }
+      { label: "Your variety", value: topPct(variety), sub: `${mine.artists.toLocaleString()} artists, more than ${Math.round(variety * n)} of ${n} people` }
     );
+    if (mainstream !== null) tiles.push({ label: "Mainstream score", value: `${Math.round(mainstream * 100)}`, sub: "share of people who know your artists" });
   } else {
     tiles.push({ label: "Compare yourself", value: "—", sub: "Load your data on Your stats" });
   }
@@ -78,8 +100,8 @@ export async function renderCommunity(plays) {
     : "Contributors by total hours listened";
   renderHistogram($("chart-hist"), stats.hours, mine?.hours);
 
-  $("fan-card").hidden = !plays;
-  if (plays) {
+  $("fan-card").hidden = !ranks.length;
+  if (ranks.length) {
     renderList(
       $("fan-ranks"),
       ranks.slice(0, 10).map((r, i) =>

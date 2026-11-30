@@ -533,6 +533,17 @@
     <section id="community" class="dashboard" hidden>
       <p id="community-status" class="status" role="status"></p>
       <div id="community-empty" class="card empty" hidden></div>
+      <!-- With data loaded and not shared, asked before anything is loaded: comparing sends the top 50 artists (community.js) -->
+      <div id="community-ask" class="card community-ask" hidden>
+        <h2>Compare yourself with the community?</h2>
+        <p class="muted">To show how your artists rank among everyone's, this page sends your top 50 artists and your hours
+          with each to the community server. Nothing is saved there, and without it you still see the community and
+          how your total hours and variety compare.</p>
+        <div class="form-row">
+          <button id="community-compare" class="primary" type="button">Compare my artists</button>
+          <button id="community-skip" class="ghost" type="button">Don't send anything</button>
+        </div>
+      </div>
       <div id="community-body" hidden>
         <div id="community-stats" class="stats"></div>
 

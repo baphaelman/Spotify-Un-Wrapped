@@ -825,6 +825,8 @@ dialog pre {
 }
 
 .empty { text-align: center; padding: 48px 16px; color: var(--text-secondary); }
+.community-ask { max-width: 560px; margin: 8vh auto 0; }
+.community-ask .form-row { justify-content: flex-start; gap: 8px; margin-top: 16px; }
 .community-leave { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin-top: 24px; }
 .toplist .tag {
   font-size: 11px;
