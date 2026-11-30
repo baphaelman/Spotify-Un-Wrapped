@@ -36,15 +36,20 @@ let viewTrail = [];
 
 // ---------- Loading ----------
 
-function setStatus(msg, isError = false) {
+// frac (0..1): how far reading the files has got, shown as a bar under the words while they're read
+function setStatus(msg, isError = false, frac = null) {
   $("status").textContent = msg;
   $("status").classList.toggle("error", isError);
+  $("load-bar").hidden = frac === null;
+  if (frac !== null) $("load-bar").style.setProperty("--frac", frac);
 }
 
 async function load(files) {
   try {
-    setStatus("Reading files…");
-    const plays = await parseFiles(files, setStatus);
+    setStatus("Reading files…", false, 0);
+    const plays = await parseFiles(files, (msg, frac) => setStatus(msg, false, frac));
+    // The full bar shows before the graphs' first draw takes the page's thread
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     await open(plays);
     savePlays(plays);
     if ($("share-optin").checked) share();

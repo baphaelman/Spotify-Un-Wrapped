@@ -1,13 +1,6 @@
 // Turns whatever the user dropped (zip, folder, JSON files) into a flat list of plays:
 // { t: epoch ms, ms: ms played, artist, track, album, skipped, id, rs, re }
-
-const EXTENDED = /Streaming_History_Audio.*\.json$/i;        // "Extended streaming history"
-const ACCOUNT = /StreamingHistory(_music)?_?\d*\.json$/i;     // older "Account data" export
-
-function isHistoryFile(name) {
-  const base = name.split("/").pop();
-  return EXTENDED.test(base) || (ACCOUNT.test(base) && !/podcast/i.test(base));
-}
+// The page gathers the files; parseworker.js reads them off the page's thread.
 
 // Collect File objects from a drop, descending into folders.
 export async function filesFromDataTransfer(dt) {
@@ -31,75 +24,38 @@ export async function filesFromDataTransfer(dt) {
   return out;
 }
 
-// Returns [{ name, text }] for every streaming-history JSON, unzipping as needed.
-async function collectJson(files, onProgress) {
-  const out = [];
-  for (const file of files) {
-    if (/\.zip$/i.test(file.name)) {
-      onProgress?.(`Unzipping ${file.name}…`);
-      const zip = await JSZip.loadAsync(file);
-      for (const entry of Object.values(zip.files)) {
-        if (!entry.dir && isHistoryFile(entry.name)) {
-          out.push({ name: entry.name, text: await entry.async("string") });
-        }
-      }
-    } else if (isHistoryFile(file.name)) {
-      out.push({ name: file.name, text: await file.text() });
+// The worker's columns (parseworker.js pack) back into plays, as its normalize made them: an account export's have no
+// track ID or reasons (aggregate.js hasReasons)
+function unpack({ n, extended, strs, cols }) {
+  const { t, ms, skipped, artist, track, album, id, rs, re } = cols;
+  const plays = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = { t: t[i], ms: ms[i], artist: strs[artist[i]], track: strs[track[i]], album: strs[album[i]], skipped: skipped[i] === 1 };
+    if (extended) {
+      p.rs = strs[rs[i]];
+      p.re = strs[re[i]];
+      p.id = id[i] < 0 ? undefined : strs[id[i]];
     }
+    plays[i] = p;
   }
-  return out;
-}
-
-function normalizeExtended(r) {
-  const artist = r.master_metadata_album_artist_name;
-  if (!artist) return null; // podcasts, audiobooks
-  return {
-    t: Date.parse(r.ts),
-    ms: r.ms_played || 0,
-    artist,
-    track: r.master_metadata_track_name || "Unknown track",
-    album: r.master_metadata_album_album_name || "",
-    skipped: !!r.skipped,
-    // Why the play began and ended (reason_start, reason_end): "clickrow" is a song picked from a list, "fwdbtn" the
-    // next button. The mix bar's skips and picks read them (isSkip, isPick in aggregate.js)
-    rs: r.reason_start || "",
-    re: r.reason_end || "",
-    // Spotify's ID for the track (spotify:track:<id>), which finds its album cover (covers.js)
-    id: r.spotify_track_uri?.split(":")[2] || undefined,
-  };
-}
-
-function normalizeAccount(r) {
-  if (!r.artistName || r.artistName === "Unknown Artist") return null;
-  return {
-    t: Date.parse(r.endTime.replace(" ", "T") + "Z"),
-    ms: r.msPlayed || 0,
-    artist: r.artistName,
-    track: r.trackName || "Unknown track",
-    album: "",
-    skipped: false,
-  };
-}
-
-export async function parseFiles(files, onProgress) {
-  const jsons = await collectJson(files, onProgress);
-  if (!jsons.length) {
-    throw new Error("No streaming history found. Look for files named Streaming_History_Audio_*.json.");
-  }
-  const extended = jsons.filter((j) => EXTENDED.test(j.name.split("/").pop()));
-  // The account export only covers the last year; if extended history is present it's a superset.
-  const use = extended.length ? extended : jsons;
-  const normalize = extended.length ? normalizeExtended : normalizeAccount;
-
-  const plays = [];
-  for (const [i, j] of use.entries()) {
-    onProgress?.(`Reading ${j.name.split("/").pop()} (${i + 1}/${use.length})…`);
-    for (const r of JSON.parse(j.text)) {
-      const p = normalize(r);
-      if (p && !Number.isNaN(p.t)) plays.push(p);
-    }
-  }
-  if (!plays.length) throw new Error("Those files didn't contain any music plays.");
-  plays.sort((a, b) => a.t - b.t);
   return plays;
+}
+
+// The plays in the files, read by a worker; onProgress(text, frac) hears how far it's got (frac 0..1)
+export function parseFiles(files, onProgress) {
+  // The worker's URL carries the modules' own ?v= stamp (dev/stamp.py), so a deploy never pairs it with an old one
+  const worker = new Worker(new URL("parseworker.js" + new URL(import.meta.url).search, import.meta.url));
+  return new Promise((resolve, reject) => {
+    worker.onmessage = ({ data }) => {
+      if (data.progress) return onProgress?.(data.progress, data.frac);
+      worker.terminate();
+      data.error ? reject(new Error(data.error)) : resolve(unpack(data.packed));
+    };
+    worker.onerror = (e) => {
+      e.preventDefault();
+      worker.terminate();
+      reject(new Error(e.message || "Couldn't read those files."));
+    };
+    worker.postMessage({ files });
+  });
 }

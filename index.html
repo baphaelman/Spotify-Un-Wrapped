@@ -14,7 +14,6 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.6.0/echarts.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -128,6 +127,8 @@
         and remove it any time.
       </p>
       <p id="status" class="status" role="status"></p>
+      <!-- How far reading the files has got (main.js setStatus) -->
+      <div id="load-bar" class="load-bar" hidden><i></i></div>
       <details class="howto">
         <summary>How do I get my data?</summary>
         <ol>

@@ -1,0 +1,125 @@
+// Reads the dropped files off the page's thread (parse.js starts it), so unzipping and parsing a big history never
+// freezes the page: whatever the user dropped (zip, folder's files, JSON files) -> a flat list of plays:
+// { t: epoch ms, ms: ms played, artist, track, album, skipped, id, rs, re }
+// A classic worker, not a module, so it can load JSZip with importScripts.
+// Messages out: { progress: text, frac: 0..1 } along the way, then { packed } (see pack) or { error }.
+importScripts("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
+
+const EXTENDED = /Streaming_History_Audio.*\.json$/i;        // "Extended streaming history"
+const ACCOUNT = /StreamingHistory(_music)?_?\d*\.json$/i;     // older "Account data" export
+
+function isHistoryFile(name) {
+  const base = name.split("/").pop();
+  return EXTENDED.test(base) || (ACCOUNT.test(base) && !/podcast/i.test(base));
+}
+
+// Unzipping and reading the files is the first half of the bar, parsing them the second
+const progress = (text, frac) => postMessage({ progress: text, frac });
+
+// Returns [{ name, text }] for every streaming-history JSON, unzipping as needed.
+async function collectJson(files) {
+  const out = [];
+  for (const [i, file] of files.entries()) {
+    const at = i / files.length, step = 1 / files.length;
+    if (/\.zip$/i.test(file.name)) {
+      progress(`Unzipping ${file.name}…`, at / 2);
+      const zip = await JSZip.loadAsync(file);
+      const entries = Object.values(zip.files).filter((e) => !e.dir && isHistoryFile(e.name));
+      for (const [k, entry] of entries.entries()) {
+        out.push({ name: entry.name, text: await entry.async("string") });
+        progress(`Unzipping ${file.name}…`, (at + (step * (k + 1)) / entries.length) / 2);
+      }
+    } else if (isHistoryFile(file.name)) {
+      out.push({ name: file.name, text: await file.text() });
+      progress("Reading files…", (at + step) / 2);
+    }
+  }
+  return out;
+}
+
+function normalizeExtended(r) {
+  const artist = r.master_metadata_album_artist_name;
+  if (!artist) return null; // podcasts, audiobooks
+  return {
+    t: Date.parse(r.ts),
+    ms: r.ms_played || 0,
+    artist,
+    track: r.master_metadata_track_name || "Unknown track",
+    album: r.master_metadata_album_album_name || "",
+    skipped: !!r.skipped,
+    // Why the play began and ended (reason_start, reason_end): "clickrow" is a song picked from a list, "fwdbtn" the
+    // next button. The mix bar's skips and picks read them (isSkip, isPick in aggregate.js)
+    rs: r.reason_start || "",
+    re: r.reason_end || "",
+    // Spotify's ID for the track (spotify:track:<id>), which finds its album cover (covers.js)
+    id: r.spotify_track_uri?.split(":")[2] || undefined,
+  };
+}
+
+function normalizeAccount(r) {
+  if (!r.artistName || r.artistName === "Unknown Artist") return null;
+  return {
+    t: Date.parse(r.endTime.replace(" ", "T") + "Z"),
+    ms: r.msPlayed || 0,
+    artist: r.artistName,
+    track: r.trackName || "Unknown track",
+    album: "",
+    skipped: false,
+  };
+}
+
+async function parse(files) {
+  const jsons = await collectJson(files);
+  if (!jsons.length) {
+    throw new Error("No streaming history found. Look for files named Streaming_History_Audio_*.json.");
+  }
+  const extended = jsons.filter((j) => EXTENDED.test(j.name.split("/").pop()));
+  // The account export only covers the last year; if extended history is present it's a superset.
+  const use = extended.length ? extended : jsons;
+  const normalize = extended.length ? normalizeExtended : normalizeAccount;
+
+  const plays = [];
+  for (const [i, j] of use.entries()) {
+    progress(`Reading ${j.name.split("/").pop()} (${i + 1}/${use.length})…`, 0.5 + i / use.length / 2);
+    for (const r of JSON.parse(j.text)) {
+      const p = normalize(r);
+      if (p && !Number.isNaN(p.t)) plays.push(p);
+    }
+  }
+  if (!plays.length) throw new Error("Those files didn't contain any music plays.");
+  plays.sort((a, b) => a.t - b.t);
+  progress("Drawing your graphs…", 1);
+  return { plays, extended: normalize === normalizeExtended };
+}
+
+// The plays as columns: typed arrays, handed over without a copy, and each string once. Posted as objects, the page
+// spent ~150 ms of its thread copying 170k of them; parse.js unpacks them in a fraction of that
+function pack(plays, extended) {
+  const n = plays.length, strs = [], at = new Map();
+  const ref = (s) => {
+    if (s === undefined) return -1;
+    let i = at.get(s);
+    if (i === undefined) at.set(s, (i = strs.push(s) - 1));
+    return i;
+  };
+  const cols = { t: new Float64Array(n), ms: new Float64Array(n), skipped: new Uint8Array(n) };
+  const refs = extended ? ["artist", "track", "album", "id", "rs", "re"] : ["artist", "track", "album"];
+  for (const k of refs) cols[k] = new Int32Array(n);
+  plays.forEach((p, i) => {
+    cols.t[i] = p.t;
+    cols.ms[i] = p.ms;
+    cols.skipped[i] = p.skipped ? 1 : 0;
+    for (const k of refs) cols[k][i] = ref(p[k]);
+  });
+  return { n, extended, strs, cols };
+}
+
+onmessage = async (e) => {
+  try {
+    const { plays, extended } = await parse(e.data.files);
+    const packed = pack(plays, extended);
+    postMessage({ packed }, Object.values(packed.cols).map((c) => c.buffer));
+  } catch (err) {
+    postMessage({ error: err.message || String(err) });
+  }
+};
