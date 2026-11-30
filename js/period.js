@@ -13,6 +13,14 @@ const renderAll = (...a) => hooks.renderAll(...a); // main.js
 const renderDependents = () => hooks.renderDependents(); // main.js
 
 const spanOf = (r) => r.hi - r.lo + 1;
+
+// On a phone the bar's first rows (the views, the count, the lengths and presets) scroll away with the page and only
+// the timeline and the key stay: the bar sticks this far above the top (css --bar-lift)
+const periodBar = document.querySelector(".period-bar");
+new ResizeObserver(() => {
+  const lift = $("brush-track").offsetTop - parseFloat(getComputedStyle(periodBar).rowGap); // (the row above just out of sight)
+  periodBar.style.setProperty("--bar-lift", `${Math.max(0, lift)}px`);
+}).observe(periodBar);
 const onScreen = (el) => {
   const r = el.getBoundingClientRect();
   return !!el.offsetParent && r.bottom > 0 && r.top < innerHeight;

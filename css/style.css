@@ -488,7 +488,14 @@ button.ghost:hover { background: var(--border); }
 @media (max-width: 700px) {
   .bar-artists { flex-wrap: wrap; }
   .bar-artists .artist-search { flex: 1 1 160px; }
-  .bar-artists .artist-key { order: 3; flex: 1 0 100%; flex-wrap: wrap; }
+  /* The key on a row of its own, its chips at full width (names and all), scrolling sideways when they don't fit */
+  .bar-artists .artist-key { order: 3; flex: 1 0 100%; overflow-x: auto; padding: 2px; margin: -2px; scrollbar-width: none; }
+  .bar-artists .artist-key::-webkit-scrollbar { display: none; }
+  .bar-artists .artist-key .legend-item { flex: none; }
+}
+/* On a phone only the timeline and the key stay stuck to the top; the rows above them scroll away (period.js) */
+@media (max-width: 600px) {
+  .filters.sticky { top: calc(-1 * var(--bar-lift, 0px)); }
 }
 
 /* "Everyone else" (the monthly chart's own): a pill in the Share/Hours toggle's style, the faint track tint when off and the
