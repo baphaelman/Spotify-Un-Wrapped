@@ -1481,6 +1481,13 @@ dialog textarea:focus-visible, dialog input:focus-visible { outline: 2px solid v
 .inbox-meta { display: flex; gap: 8px; align-items: center; }
 .inbox-meta span { margin-right: auto; }
 .inbox-meta button { padding: 2px 8px; }
+/* The owner's reply under a request, in the inbox and in the asker's reply dialog */
+.inbox-reply { margin: 6px 0; padding-left: 10px; border-left: 2px solid var(--accent); }
+.inbox-reply-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.inbox-reply-form .form-row { justify-content: flex-end; }
+.reply-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 16px; overflow: auto; max-height: 60vh; }
+.reply-list blockquote { margin: 0 0 8px; color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply-list p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Motion: views rise in, menus and dialogs pop, surfaces ease between themes. The lists, tiles, mix bar
    and charts animate their data in JS (motion.js), so a period change moves them rather than replaying this. */

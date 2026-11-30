@@ -19,8 +19,14 @@ Deploy them yourself with the Supabase CLI; don't hand the owner a file to paste
 
 - **Supabase project `qvsoxqeuvpnryitechsf`.** The publishable key in `js/config.js` is meant to be public.
 - **The browser can only call these functions:** `submit_summary`, `delete_summary`, `is_shared`, `community_stats`
-  and `artist_ranks`, plus the feedback ones (`submit_feedback`, and `list_feedback`, `set_feedback_done`,
-  `delete_feedback`, which need the owner's admin key). RLS is on with no policies, so direct table access is refused.
+  and `artist_ranks`, plus the feedback ones (`submit_feedback`, `my_replies`, `dismiss_reply`, and `list_feedback`,
+  `set_feedback_done`, `delete_feedback`, `reply_feedback`, which need the owner's admin key). RLS is on with no
+  policies, so direct table access is refused.
+- **Replies to feedback:** a request carries a random token its device keeps (`feedback-asker` in localStorage), stored
+  hashed. The owner replies from the inbox (`#inbox`); the asker sees the reply in a dialog on every visit from that
+  device until they close it. Requests sent before this have no token and can't be replied to.
+- **Schema changes:** add them to `supabase/schema.sql` so it stays safe to re-run, and apply just the change with
+  `supabase db query --linked --project-ref qvsoxqeuvpnryitechsf -f <file>.sql`, in a `begin; … commit;`.
 - **The shared summary** (`summary.js`) holds totals, the top 500 artists and tracks with hours, and the 168-cell
   clock. Nothing else leaves the browser.
 - **Submission key:** sha256 of the user's first 200 plays. Re-uploading replaces the old summary, and only someone

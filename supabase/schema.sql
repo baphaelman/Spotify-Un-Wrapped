@@ -206,6 +206,13 @@ create table if not exists public.admin_secret (
   id       boolean primary key default true check (id),
   key_hash text not null
 );
+-- Replies: the owner answers in the inbox, and the asker sees it next time they open the site on the device they
+-- asked from, until they close it (feedback.js). The device is known only by a random token it keeps, stored hashed.
+alter table public.feedback add column if not exists asker_hash text;
+alter table public.feedback add column if not exists reply text;
+alter table public.feedback add column if not exists replied_at timestamptz;
+alter table public.feedback add column if not exists reply_seen boolean not null default false;
+create index if not exists feedback_asker on public.feedback (asker_hash) where asker_hash is not null;
 alter table public.feedback enable row level security;
 alter table public.admin_secret enable row level security;
 revoke all on public.feedback, public.admin_secret from anon, authenticated;
@@ -216,7 +223,8 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public._is_admin(text) from public, anon, authenticated;
 
-create or replace function public.submit_feedback(p_message text, p_contact text default null)
+drop function if exists public.submit_feedback(text, text); -- (before the asker's token)
+create or replace function public.submit_feedback(p_message text, p_contact text default null, p_asker text default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin
   p_message := btrim(coalesce(p_message, ''));
@@ -225,7 +233,11 @@ begin
   if (select count(*) from feedback where created_at > now() - interval '1 hour') >= 30 then
     raise exception 'too many requests right now, try again later';
   end if;
-  insert into feedback (message, contact) values (p_message, nullif(left(btrim(coalesce(p_contact, '')), 200), ''));
+  insert into feedback (message, contact, asker_hash) values (
+    p_message,
+    nullif(left(btrim(coalesce(p_contact, '')), 200), ''),
+    case when length(p_asker) between 32 and 128 then _key_hash(p_asker) end
+  );
 end $$;
 
 create or replace function public.list_feedback(p_admin text)
@@ -249,7 +261,34 @@ begin
   delete from feedback where id = p_id;
 end $$;
 
-grant execute on function public.submit_feedback(text, text) to anon, authenticated;
+-- The owner's reply (empty takes it back); the asker sees it again even if they'd closed an earlier one
+create or replace function public.reply_feedback(p_admin text, p_id bigint, p_reply text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not _is_admin(p_admin) then raise exception 'wrong passphrase'; end if;
+  p_reply := nullif(btrim(coalesce(p_reply, '')), '');
+  if length(p_reply) > 4000 then raise exception 'reply too long'; end if;
+  update feedback set reply = p_reply, replied_at = case when p_reply is null then null else now() end, reply_seen = false
+  where id = p_id;
+end $$;
+
+-- The asker's replies they haven't closed yet, oldest first
+create or replace function public.my_replies(p_asker text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'message', message, 'reply', reply, 'replied_at', replied_at)
+    order by replied_at), '[]'::jsonb)
+  from feedback where asker_hash = _key_hash(p_asker) and reply is not null and not reply_seen
+$$;
+
+create or replace function public.dismiss_reply(p_asker text, p_id bigint)
+returns void language sql security definer set search_path = public as $$
+  update feedback set reply_seen = true where id = p_id and asker_hash = _key_hash(p_asker)
+$$;
+
+grant execute on function public.submit_feedback(text, text, text) to anon, authenticated;
+grant execute on function public.reply_feedback(text, bigint, text) to anon, authenticated;
+grant execute on function public.my_replies(text) to anon, authenticated;
+grant execute on function public.dismiss_reply(text, bigint) to anon, authenticated;
 grant execute on function public.list_feedback(text) to anon, authenticated;
 grant execute on function public.set_feedback_done(text, bigint, boolean) to anon, authenticated;
 grant execute on function public.delete_feedback(text, bigint) to anon, authenticated;
