@@ -27,6 +27,14 @@ All the stats generated throughout the page depend on the period you select in t
 - **Artists slider:** how many of your top artists the graphs show (3 to 10)
 - **The key:** your top artists for the period. Hovering an artist anywhere on the page lightly shades them in every graph; click one to **pin** them, which shades them deeper, outlines them everywhere and persists through period changes. Click the color tab to hide someone. You can search for anyone in your history with *Pin an artist…*
 
+### The gallery
+
+The graphs sit in a gallery under the navbar, in three groups: **Your top**, **Over time** and **How you listen**. Each tile is a live thumbnail of its graph; click one and it flies open into the full graph, with ‹ › (or the arrow keys) to step through the rest and *All graphs* to fly back. The share button in an open graph's header downloads it as an image (with the period and the site's name under it) or copies a link to it.
+
+The address keeps up with the page: the view, the period, the artist count, your pins and the open graph are all in the link, so reloading or saving a link brings you back to exactly that. It's your data the link looks at, though, so someone else opening it sees their own listening that way, unless it's a link from the sample data (those show anyone the same page).
+
+*Your top*
+
 ### Listening mix
 
 How your listening time split between your top artists in the period, with pictures. Click to pin. Toggle **Everyone else** to add the rest of your listening as a gray segment that grows in from the right, with the total shown in the middle of the header.
@@ -35,25 +43,25 @@ How your listening time split between your top artists in the period, with pictu
 
 The same artists opened up into rings: each artist, then their albums, then their songs, sized by hours, out to the edges of the card. Each slice is labeled with its share of the middle circle where it fits, and once you've zoomed in, its share of everything in smaller type below. Click a slice to zoom into it, and click the middle circle to go back to where you were (even to the tab you opened a song from). There are never more than three rings: zooming in moves each level in a ring and brings the next one in at the edge. A slice with nothing shown outside it reaches out to the edge. Zooming in brings out songs and albums that were too small to show before (they sit in an "Other songs" slice until then). Click a song to open it in Tracks, pinned. Toggle **Everyone else** to add the rest of your listening as a gray slice, which opens into your other artists. Switching tabs keeps you on the same thing where it's there: an album you opened under its artist stays open in Albums, and back in Artists you can step out to its artist again. In the Albums view it's each album's songs, in Genres each genre's artists, their albums and then their songs, and in Tracks a single ring of your top tracks (click one to pin it).
 
+### All your artists
+
+The full ranking for the period, with hours and plays. Scroll to see literally all of it.
+
+![All your artists](docs/images/ranking.png)
+
+*Over time*
+
 ### Top Artists View
 
 Each selected artist's share of your listening as stacked bands. Each point averages the days around it (*Days per slice*, from a week to half a year). You can split each artist into their **albums** or **songs**, and further explore by clicking in. Toggle **Everyone else** to add the rest of your listening as a gray band on top.
 
-### Hours per week
+### Top Artists over time
 
-The same data as above, but not stacked nor normalized. More about seeing your listening time than an artist breakdown.
-
-The names are listed at the left, each level with where its line starts at the left edge (nudged apart where those meet), before a dash of its color: hover one to light its line, click to pin it. By default the lines are spread into ridgelines beside their names: each one's hours on its own baseline, all on one shared scale, with more room above a ridge that peaks high so it doesn't bury the ones above it, so you can see when each one came and went without the lines piling up; flip the **Separate artists** switch (or albums, tracks, genres) off to put them back on one scale as plain lines. Hovering anywhere lists everyone's hours that week, biggest first.
-
-![Hours per week](docs/images/hours.png)
+Your top artists day by day through the period, played like a video: bars race past each other as one artist overtakes another. Rank them by everything **so far** in the period (the default) or by the **last few days** (the *Days* slider sets how far back). The video waits at the start: press the play button at the bottom left, pick a speed at the bottom right, or drag the slider to scrub through time. Click a bar to pin. With **Everyone else** off, only your selected artists race, all starting from zero. Faint lines behind the bars mark round numbers of hours, sliding along as the leaders grow. Above the slider, a strip like a video's most-replayed graph shows when your listening bunched up (summed over the same *Days* window), filling in as the video plays. Click or drag on it to jump to that day.
 
 ### Rank race
 
 Where everything that ever reached your top 10 stood, month by month. The **Positions** slider at the top right sets how many ranks it shows. Turn off **Everyone else** and only the artists in the key race, ranked among themselves, with the positions locked to them. However many positions, the chart keeps its size and the ranks spread or close up to fill it. Each item's rank is taken over the months around each month (1, 3 or 6, set by **Ranked over**), so a phase reads as a line. Hiding an artist takes them out of the ranking, so everyone below moves up. The circles are the data: where an item really was on the chart. Between them a line dives below the bottom and comes back, deeper the further down it was. Your chart's artists keep their colors; the rest are gray, behind them, and your artists are named at their best point. Hover anywhere to read the whole month: every rank in a card beside a soft column that marks the month you're on. There the circles ride their lines and the rest shrink away; move to another month and the column, the circles (along their lines, diving through the floor and back) and the card's rows glide there together, the rows overtaking each other like the bars of a race. Gray artists stay unnamed unless you hover one in the column. Sweep along the shaded strip of dates above #1 to watch the race without lighting anyone; dip below it and the pointer is always on someone, whoever in the column is nearest, lit there and across the page. Click on the timeline to pin the column there (it, its names and the card stay put until you click it again, and meanwhile you can move onto the card to light its artists and pin or unpin them from their rows); below, clicking pins whoever is lit (one that isn't in your chart joins it). Over long periods the chart steps by 3 months, 6 months or a year, as Top [Tab] Every [Month] does. The *Visual tweaks* switch gives sliders for circle sizes, line widths, opacities, dimming, the look of the line that marks where you are, and the look of the strip of dates.
-
-### Top Artists over time
-
-Your top artists day by day through the period, played like a video: bars race past each other as one artist overtakes another. Rank them by everything **so far** in the period (the default) or by the **last few days** (the *Days* slider sets how far back). The video waits at the start: press the play button at the bottom left, pick a speed at the bottom right, or drag the slider to scrub through time. Click a bar to pin. With **Everyone else** off, only your selected artists race, all starting from zero. Faint lines behind the bars mark round numbers of hours, sliding along as the leaders grow. Above the slider, a strip like a video's most-replayed graph shows when your listening bunched up (summed over the same *Days* window), filling in as the video plays. Click or drag on it to jump to that day.
 
 ### Top [Tab] Every [Month]
 
@@ -61,7 +69,22 @@ A bar per month (every 3 or 6 months or a year over a long period, so there are 
 
 ![Top Artists Every Month](docs/images/monthly.png)
 
+### Artist discovery
+
+Everyone you found in the period. Each dot is an artist (or album, or track, following the tab; on the Genres tab, a track in its genre's color) you heard for the first time in the period, placed across the period at the day you first played them and as high as all the hours you've given them since. A tall dot is a find that stuck. Ones that made it into your chart's artists come in their colors and with their names beside them, or, when two names would collide, in a key at the right, which lights and pins them just like their dots. The rest are named too, in gray, from the top down wherever a name fits without touching another name or dot. They light up with the rest of the page. Hover anywhere to read the nearest find: when you first heard it, the song you heard it through and its album (a track's album, on the tracks tab), its genre on the Genres tab, and its hours. On the Genres tab the key always shows, listing the genres. Click to pin it. The *Listening Threshold* at the top right (1, 3, 5, 10, 30 minutes or 1 hour) hides finds you've listened to less than that all time; they still count in the total above. Under it, *First listen* / *Reached threshold* chooses where each dot sits: the day you first heard it, or the day your listening to it first added up to that threshold, so the chart shows when a find actually stuck. The title follows the tab (Artist, Track, Album or Genre discovery).
+
+*How you listen*
+
+### Hours per week
+
+The same data as the Top Artists View, but not stacked nor normalized. More about seeing your listening time than an artist breakdown.
+
+The names are listed at the left, each level with where its line starts at the left edge (nudged apart where those meet), before a dash of its color: hover one to light its line, click to pin it. By default the lines are spread into ridgelines beside their names: each one's hours on its own baseline, all on one shared scale, with more room above a ridge that peaks high so it doesn't bury the ones above it, so you can see when each one came and went without the lines piling up; flip the **Separate artists** switch (or albums, tracks, genres) off to put them back on one scale as plain lines. Hovering anywhere lists everyone's hours that week, biggest first.
+
+![Hours per week](docs/images/hours.png)
+
 ### When you listened
+
 Similar data as the stack graph, but compressed by day. Maybe you have a sleep playlist, or you can see when you go to the gym. Toggle **Everyone else** to see the rest of your listening too.
 
 ![When you listened](docs/images/clock.png)
@@ -74,31 +97,22 @@ Every single play in the period as a little mark: across is the day, down is the
 
 A calendar of the period, each day tinted by its top artist and darker the more you listened. Up to a year it's a single strip of days, up to two a strip per calendar year, and longer than that a box per week, a row per year, always in the same height. When the period changes, the days slide along with it, grow in or shrink away at its ends, and regroup into the new layout (a week's days gathering into its box). Dragging the period, it follows the window in the layout it started in and regroups as you let go. With "Everyone else" off, each day goes to whichever of your selected artists you played most that day, and only days with none of them stay gray. Hover a day for its hours and who topped it; click to pin.
 
-### Artist discovery
-
-Everyone you found in the period. Each dot is an artist (or album, or track, following the tab; on the Genres tab, a track in its genre's color) you heard for the first time in the period, placed across the period at the day you first played them and as high as all the hours you've given them since. A tall dot is a find that stuck. Ones that made it into your chart's artists come in their colors and with their names beside them, or, when two names would collide, in a key at the right, which lights and pins them just like their dots. The rest are named too, in gray, from the top down wherever a name fits without touching another name or dot. They light up with the rest of the page. Hover anywhere to read the nearest find: when you first heard it, the song you heard it through and its album (a track's album, on the tracks tab), its genre on the Genres tab, and its hours. On the Genres tab the key always shows, listing the genres. Click to pin it. The *Listening Threshold* at the top right (1, 3, 5, 10, 30 minutes or 1 hour) hides finds you've listened to less than that all time; they still count in the total above. Under it, *First listen* / *Reached threshold* chooses where each dot sits: the day you first heard it, or the day your listening to it first added up to that threshold, so the chart shows when a find actually stuck. The title follows the tab (Artist, Track, Album or Genre discovery).
-
 ### Skips and picks
 
 For each of those artists, a bar of their plays in the period: the songs you picked yourself (clicked in a list), the
 ones that just came up next, and the ones you skipped, in shades of their color, with how often you picked and skipped
 them beside it. Hover for their hours and plays; click to pin. A switch adds everyone else, for comparison.
 
-### All your artists
-
-The full ranking for the period, with hours and plays. Scroll to see literally all of it.
-
-![All your artists](docs/images/ranking.png)
-
 ### Community
 
-If you opt in, which you should, the page shares an **anonymous summary** of your listening: your totals, your top 500 artists and tracks with hours, and a weekday × hour grid (which is compressed to make the 'When you listened' view). No timestamps, IP addresses, devices or locations. You can preview exactly what's sent before sharing and remove it any time, both under the settings cog at the right end of the sticky period bar (until you share, a big green share button sits up top too). Eventually, the **Community** tab will show how much people listen, the most shared artists and tracks, what time of day everyone listens, etc. But it needs 5 people so I can't really work on it yet---opt in please!!
+If you opt in, which you should, the page shares an **anonymous summary** of your listening: your totals, your top 500 artists and tracks with hours, and a weekday × hour grid (which is compressed to make the 'When you listened' view). No timestamps, IP addresses, devices or locations. You can preview exactly what's sent before sharing and remove it any time, both under the settings cog at the right end of the sticky period bar (until you share, a big green share button sits up top too). If you haven't shared, the **Community** tab asks before comparing you with everyone, since that sends your top 50 artists and their hours (nothing is saved). Eventually, the **Community** tab will show how much people listen, the most shared artists and tracks, what time of day everyone listens, etc. But it needs 5 people so I can't really work on it yet---opt in please!!
 
 ### PS
 
 - **Colors:** literally the same from day 1 but have served me well. I like riso print and synthwave
-- **?** button in the top right bar explains every control and lights it up on the page as you hover.
-- **Missing something?** at the bottom of the page sends a request straight to me, if you have an idea for something you'd want to see
+- **How the page works**, under the settings cog, explains every control and lights it up on the page as you hover.
+- **Missing something?** right under the navbar sends a request straight to me, if you have an idea for something you'd want to see. If I reply, you'll see it the next time you open the site on that device
+- **Light or dark:** the page follows your system until you flip the toggle, which it remembers
 
 ## Running it yourself
 

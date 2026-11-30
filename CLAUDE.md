@@ -55,7 +55,8 @@ Several agents work at once, each on its own branch and folder.
 
 All in `js/` unless noted; each file's own comments have the details.
 
-- `parse.js`: zip, folder or JSON → `{t, ms, artist, track, album, skipped, id, rs, re}` (rs, re: why a play began and ended).
+- `parse.js`: zip, folder or JSON → `{t, ms, artist, track, album, skipped, id, rs, re}` (rs, re: why a play began and ended),
+  read in `parseworker.js` (a classic worker: JSZip loads there, not on the page) and handed back as typed columns.
 - `aggregate.js`: pure functions: top lists, monthly totals, the 7×24 clock, `rolling()`.
 - `charts.js`: re-exports the ECharts renderers in `charts/`: `core.js` (instances, axes, hover cards), `rolling.js`
   (`renderRolling`, where most of the complexity is, and Hours per week), `monthly.js`, `clock.js`, `discovery.js`
@@ -83,8 +84,12 @@ All in `js/` unless noted; each file's own comments have the details.
 - `race.js`: "Top … over time". `rankrace.js`: "Rank race", a bump chart. `mix.js`: the mix bar. `skips.js`: skips and
   picks. `sunburst.js`: "Inside your top …", the rings under it. `ranking.js`: "All your …", every item by hours.
   `lists.js`: ranked lists and stat tiles. `store.js`: IndexedDB. `sample.js`: "Try it with sample data".
+- `link.js`: the address (view, period, artist count, pins; the open graph is the gallery's `#hash`), written a moment
+  after each change through `hooks.writeLink` and read by `open` in `main.js`; `?sample` opens the sample data.
+  `share.js`: the open graph's share menu (Download image through html-to-image, loaded on first use; Copy link).
 - `covers.js`: pictures (see below). `summary.js`, `api.js`, `config.js`, `community.js`, `supabase/schema.sql`: the
-  community pool. `feedback.js`: "Missing something?" and the owner's inbox (`#inbox`).
+  community pool. `feedback.js`: "Missing something?", the owner's replies to it (shown on the asker's device until closed) and the
+  owner's inbox (`#inbox`).
 
 **Imports are one-way:** `tune.js` → `state.js` → `views.js`, `theme.js`, `rollingview.js` → `key.js` → `period.js` →
 `main.js`. A call the other way goes through `hooks`, filled by `main.js` at startup. `format.js` and `colors.js`
