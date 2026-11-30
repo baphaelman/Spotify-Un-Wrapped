@@ -17,6 +17,7 @@ import { $, state, startPan, onPan, noun, NOUN, START_WINDOW, RESIZES, extent, s
 import { keyedPlays } from "./views.js";
 import "./theme.js"; // its controls wire themselves up
 import "./gallery.js"; // moves the graph cards into the gallery's tiles before anything draws
+import { syncShare } from "./share.js"; // (after the gallery: its menu is in the gallery's header)
 import { paintThumbs, focusThumbs } from "./thumbs.js";
 import { periodZoom, renderRollingChart, brushMorph, paintBrush, paintClock, paintEvery, paintMonthly, paintDiscovery, FLOORS, renderMix, setBrushMorph, setBrushFocus, syncSplit } from "./rollingview.js";
 import { paintFocus, paintArtistKey, closeResults } from "./key.js";
@@ -103,6 +104,7 @@ $("sample-open").addEventListener("click", openSample);
 
 // Settings say whose data this is: the sample can't be shared, and leaving it forgets nothing
 function syncSample() {
+  syncShare();
   $("share-preview").hidden = state.sample;
   $("reset").textContent = state.sample ? "Use my own data" : "Forget my data";
   $("reset").title = state.sample ? "Leave the sample data and load your own files" : "Forget the data remembered on this device and load new files";

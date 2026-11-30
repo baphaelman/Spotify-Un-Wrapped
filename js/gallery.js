@@ -58,9 +58,12 @@ const gallery = make("div", "gallery");
 gallery.id = "gallery";
 bar.after(gallery);
 
-// The open view's header (back, where you are, ‹ ›) and the slot its card moves into
+// The open view's header (back, where you are, share, ‹ ›) and the slot its card moves into. The share menu is
+// share.js's
 const head = make("div", "gal-head");
 head.innerHTML = `<button type="button" class="ghost gal-back">‹ All graphs</button><span class="gal-crumb muted"></span>
+  <span class="gal-share"><button type="button" class="ghost gal-share-button" aria-haspopup="menu" aria-expanded="false" aria-label="Share this graph" title="Share this graph"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 10V2M5 4.8 8 1.8l3 3M3.5 8.5v5h9v-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <span class="gal-share-menu controls-panel" role="menu" hidden><button type="button" class="controls-item" role="menuitem" data-act="image">Download image</button><button type="button" class="controls-item" role="menuitem" data-act="link">Copy link</button><span class="gal-share-note controls-note"></span></span></span>
   <span class="gal-steps"><button type="button" class="ghost gal-step" data-d="-1" aria-label="Previous graph">‹</button><button type="button" class="ghost gal-step" data-d="1" aria-label="Next graph">›</button></span>`;
 const slot = make("div", "gal-open");
 const stage = make("div", "gal-stage");

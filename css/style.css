@@ -1761,5 +1761,13 @@ button:not(:disabled):active { transform: scale(0.96); }
 .gallery.open .gal-layout { display: none; }
 .gallery.open .gal-head { display: flex; }
 .gal-steps { margin-left: auto; display: flex; gap: 4px; }
+/* Share: download the open graph as a picture or copy its link (share.js), just ahead of the ‹ › */
+.gal-share { position: relative; display: flex; margin-left: auto; }
+.gal-share + .gal-steps { margin-left: 0; }
+.gal-share-button { display: grid; place-items: center; padding: 5px 9px; color: var(--text-secondary); }
+.gal-share-button:is(:hover, [aria-expanded="true"]) { color: var(--text-primary); }
+.gal-share-menu { width: 220px; }
+.gal-share-menu .controls-item:disabled { color: var(--text-secondary); cursor: default; background: transparent; }
+.gal-share-note { display: block; padding: 4px 8px 2px; }
 .gal-back, .gal-step { padding: 5px 10px; }
 @media (prefers-reduced-motion: reduce) { .gal-tile { animation: none; } .gal-ready { transition: none; } }
