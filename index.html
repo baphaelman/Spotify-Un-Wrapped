@@ -1,9 +1,14 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Spotify (Un)Wrapped</title>
+  <!-- The theme before anything paints: the one picked with the toggle on this device, else the system's (theme.js) -->
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); }
+    catch { document.documentElement.dataset.theme = "dark"; }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -24,7 +29,6 @@
            everything the group matches -->
       <!-- Until the summary is shared, a standing invitation to (main.js renderShareState) -->
       <button id="share-cta" class="share-cta" type="button" hidden>Share with the community</button>
-      <button id="feedback-open" class="ghost" type="button" hidden>Missing something?</button>
       <div class="help">
         <div id="help-panel" class="help-panel" role="dialog" aria-label="How the page works" hidden>
           <p class="help-title">How the page works</p>

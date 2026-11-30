@@ -72,7 +72,7 @@ ask.append(make("h4", "", "Missing something?"), make("p", "", "Ask for a graph 
 const acts = make("div", "gal-ask-actions");
 const req = make("button", "ghost", "Ask for a graph");
 req.type = "button";
-req.addEventListener("click", () => $("feedback-open").click());
+req.id = "feedback-open"; // feedback.js opens its dialog
 const own = make("a", "", "Make your own ↗");
 own.href = $("github-link")?.href ?? "#";
 own.target = "_blank";

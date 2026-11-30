@@ -163,7 +163,9 @@ applyPalette();
 
 let themeSwapping = false;
 function flipTheme() {
-  document.documentElement.dataset.theme = isDark() ? "light" : "dark";
+  const theme = isDark() ? "light" : "dark";
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem("theme", theme); } catch {}
   rerenderForTheme();
 }
 // The page changes theme through a circle at the toggle: light grows out of it, or shrinks back into it going dark.
@@ -198,7 +200,12 @@ $("theme-toggle").addEventListener("click", async () => {
   root.classList.remove("theme-swap", "to-dark");
   themeSwapping = false;
 });
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rerenderForTheme);
+// The system's theme changing moves the page with it, unless a theme was picked with the toggle on this device
+matchMedia("(prefers-color-scheme: light)").addEventListener("change", (e) => {
+  try { if (localStorage.getItem("theme")) return; } catch {}
+  document.documentElement.dataset.theme = e.matches ? "light" : "dark";
+  rerenderForTheme();
+});
 
 function rerenderForTheme() {
   applyPalette();

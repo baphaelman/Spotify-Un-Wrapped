@@ -156,7 +156,6 @@ function showView(view) {
     if (slot === bar) bar.insertBefore(c, bar.querySelector(".brush"));
     else slot.insertBefore(c, $("github-link"));
   }
-  $("feedback-open").hidden = $("dashboard").hidden;
   closeControls();
   closeHelp();
   if (view === "community") renderCommunity(state.sample ? null : state.raw);
