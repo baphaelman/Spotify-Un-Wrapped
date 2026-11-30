@@ -1,7 +1,7 @@
 // The period bar's artist key (a chip per artist in the rolling chart) and the search that pins artists.
 import { focusArtist, showArtists } from "./charts.js";
 import { dur, flip, GROW_MS, EASE_OUT } from "./motion.js";
-import { $, state, noun, MAX_PINS } from "./state.js";
+import { $, state, noun, MAX_PINS, hooks } from "./state.js";
 import { pin } from "./rollingview.js";
 import { recolorRanking, focusRanking } from "./ranking.js";
 import { recolorRace, focusRace } from "./race.js";
@@ -23,6 +23,7 @@ export function paintFocus(name = listFocus) {
 // them everywhere. Pinned chips are tinted and outlined. It's led by a box that shows or hides every
 // unpinned artist at once. Chips that stay glide to their new places when the artists change.
 export function paintArtistKey() {
+  hooks.writeLink(); // (main.js: the address follows the pins and the artist count)
   recolorRanking();
   recolorRace();
   if (!state.mixArgs) return;

@@ -20,7 +20,8 @@ import "./gallery.js"; // moves the graph cards into the gallery's tiles before 
 import { paintThumbs, focusThumbs } from "./thumbs.js";
 import { periodZoom, renderRollingChart, brushMorph, paintBrush, paintClock, paintEvery, paintMonthly, paintDiscovery, FLOORS, renderMix, setBrushMorph, setBrushFocus, syncSplit } from "./rollingview.js";
 import { paintFocus, paintArtistKey, closeResults } from "./key.js";
-import { syncPeriod, setPeriod, panMs } from "./period.js";
+import { syncPeriod, setPeriod, setRange, panMs } from "./period.js";
+import { readLink, writeLink, clearLink, wantsSample } from "./link.js";
 import { closeHelp } from "./guide.js";
 import { paintRanking } from "./ranking.js";
 import { paintRankRace, focusRankRace } from "./rankrace.js";
@@ -29,7 +30,7 @@ import { loadSample } from "./sample.js";
 import { paintSunburst, focusSunburst } from "./sunburst.js";
 
 // The modules under this one call these back through hooks (state.js)
-Object.assign(hooks, { renderAll, renderDependents, paintArtistKey, openPart, paintThumbs, paintSunburst: () => paintSunburst(), paintRankRace: () => paintRankRace() });
+Object.assign(hooks, { writeLink: () => writeLink(), renderAll, renderDependents, paintArtistKey, openPart, paintThumbs, paintSunburst: () => paintSunburst(), paintRankRace: () => paintRankRace() });
 // The views parts were opened from, latest last: the back button returns to the latest, a step at a time, and
 // picking a view from the tabs (or opening other data) forgets them
 let viewTrail = [];
@@ -60,23 +61,30 @@ async function load(files) {
   }
 }
 
+// The page opens as the address left it (link.js): its view, period, artist count and pins, where this data has them
 async function open(plays, sample = false) {
   state.raw = plays;
   state.sample = sample;
+  const link = readLink();
   state.pinned = [];
   state.hidden = [];
   state.colorSlots = new Map();
   state.dims = new Map();
-  state.dim = "artist";
+  state.dim = link.dim ?? "artist";
   setBack([]);
   $("window").value = START_WINDOW;
+  if (link.n) $("n-artists").value = link.n;
   setHidden($("chart-rolling"), []);
   applyDim();
+  // (a genre's names come once the genres are in, so its pins are kept as they are)
+  const names = new Set(state.artists.map((a) => a.name));
+  state.pinned = state.dim === "genre" ? link.pins : link.pins.filter((p) => names.has(p));
   state.key = sample ? null : await submissionKey(plays);
   state.shared = null;
   setStatus("");
   syncSample();
-  showDashboard();
+  showDashboard(link.range);
+  if (state.dim === "genre") startGenres();
 }
 
 // The sample data: opened from the landing page, never saved on this device (so a visitor's own remembered plays
@@ -100,8 +108,9 @@ function syncSample() {
   $("reset").title = state.sample ? "Leave the sample data and load your own files" : "Forget the data remembered on this device and load new files";
 }
 
-// Returning visitor: reopen the data remembered on this device
+// Returning visitor: reopen the data remembered on this device, or the sample data if the address asks for it
 (async () => {
+  if (wantsSample()) return openSample();
   const plays = await loadPlays();
   if (!plays || state.plays) return;
   await open(plays);
@@ -137,6 +146,7 @@ $("reset").addEventListener("click", () => {
   state.colorSlots = new Map();
   state.dims = new Map();
   $("file-input").value = "";
+  clearLink();
   showView("you");
 });
 
@@ -345,6 +355,7 @@ function regenre() {
 
 // Puts the view's plays and words in place (the graphs are drawn by the caller)
 function applyDim() {
+  writeLink();
   ({ plays: state.plays, owner: state.owner, title: state.titles, album: state.albums, cover: state.covers } = keyedPlays(state.dim));
   state.artists = agg.topArtists(state.plays, Infinity);
   const w = noun();
@@ -477,7 +488,8 @@ $("view-tabs").addEventListener("click", (e) => {
 
 // ---------- Dashboard ----------
 
-function showDashboard() {
+// range: the period to open on, else the most recent year
+function showDashboard(range = null) {
   showView("you");
   const sel = $("year-filter");
   sel.replaceChildren(new Option("All time", "all"), ...agg.years(state.plays).map((y) => new Option(y, y)));
@@ -485,7 +497,8 @@ function showDashboard() {
   setBrushData(e.lo, e.hi);
   // Open on the most recent year; "All time" is one click (or ‹ steps) away
   state.range = null;
-  setPeriod(sel.options[sel.options.length - 1].value);
+  if (range) setRange(range);
+  else setPeriod(sel.options[sel.options.length - 1].value);
 }
 
 function renderAll(keepZoom, from = false) {

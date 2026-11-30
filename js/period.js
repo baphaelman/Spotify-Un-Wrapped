@@ -28,6 +28,7 @@ const onScreen = (el) => {
 
 // The bar's text and buttons, and the brush's window, for the current range
 export function syncPeriod(frame = true) {
+  hooks.writeLink(); // (main.js: the address follows the period)
   const label = $("year-label");
   // A length picked from the buttons (3m, 1y…) names the day it starts, rather than "Custom"
   const len = [...$("period-resize").children].some((b) => sameRange(state.range, resized(state.range, b.dataset.len)));
@@ -130,7 +131,7 @@ function retune(look, windowWas) {
 
 // A preset or a step: the chart and the window frame travel to the new period together (one clock: the frame
 // is placed from the chart's own pan, frame by frame), then the artists change
-function setRange(range, animate = true) {
+export function setRange(range, animate = true) {
   ++resizeRun; // drops a period change a button's sequence was about to make
   const was = state.range;
   state.range = range;
