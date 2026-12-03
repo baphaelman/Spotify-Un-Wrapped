@@ -57,7 +57,7 @@ export function setupBrush(cb, done = () => {}) {
       // A click on the track puts the window there, centered, and carries on as a drag of the window
       const x = e.clientX - track.getBoundingClientRect().left;
       const span = range.hi - range.lo;
-      const lo = clamp(Math.round(model.first + (x / trackW()) * days()) - Math.floor(span / 2), model.min, model.last - span);
+      const lo = clamp(Math.round(model.first + (x / trackW()) * days()) - Math.floor(span / 2), model.min, model.end - span);
       emit(lo, lo + span);
       mode = "m";
     }
@@ -72,14 +72,18 @@ export function setupBrush(cb, done = () => {}) {
     if (!drag) return;
     const d = Math.round(((e.clientX - drag.x) / trackW()) * days());
     if (drag.mode === "m") {
-      const shift = clamp(d, model.min - drag.lo, model.last - drag.hi);
+      const shift = clamp(d, model.min - drag.lo, model.end - drag.hi);
       emit(drag.lo + shift, drag.hi + shift);
     } else if (drag.mode === "l") {
       // Dragged to the timeline's left end, the edge goes on to the very first day, which the cut-off start hides
       const lo = clamp(Math.max(drag.lo, model.first) + d, model.first, drag.hi - (MIN_DAYS - 1));
       emit(lo <= model.first ? model.min : lo, drag.hi);
+    } else {
+      // and the same at the right: the timeline's end is where its bands stop (a centered average ends early), so
+      // dragged there the edge goes on to the very last day
+      const hi = clamp(Math.min(drag.hi, model.last) + d, drag.lo + MIN_DAYS - 1, model.last);
+      emit(drag.lo, hi >= model.last ? model.end : hi);
     }
-    else emit(drag.lo, clamp(drag.hi + d, drag.lo + MIN_DAYS - 1, model.last));
   });
 
   const end = () => {
@@ -100,9 +104,9 @@ export function setupBrush(cb, done = () => {}) {
     keyTimer = setTimeout(done, 250);
     const t = e.target;
     if (t.classList.contains("l")) emit(clamp(range.lo + dir * (e.shiftKey ? 30 : 1), model.min, range.hi - (MIN_DAYS - 1)), range.hi);
-    else if (t.classList.contains("r")) emit(range.lo, clamp(range.hi + dir * (e.shiftKey ? 30 : 1), range.lo + MIN_DAYS - 1, model.last));
+    else if (t.classList.contains("r")) emit(range.lo, clamp(range.hi + dir * (e.shiftKey ? 30 : 1), range.lo + MIN_DAYS - 1, model.end));
     else {
-      const shift = clamp(dir * (e.shiftKey ? 30 : 7), model.min - range.lo, model.last - range.hi);
+      const shift = clamp(dir * (e.shiftKey ? 30 : 7), model.min - range.lo, model.end - range.hi);
       emit(range.lo + shift, range.hi + shift);
     }
   });
@@ -333,7 +337,7 @@ function position() {
   for (const [cls, value] of [["l", range.lo], ["r", range.hi]]) {
     const h = win.querySelector(`.bh.${cls}`);
     h.setAttribute("aria-valuemin", model.min);
-    h.setAttribute("aria-valuemax", model.last);
+    h.setAttribute("aria-valuemax", model.end);
     h.setAttribute("aria-valuenow", Math.round(value));
     h.setAttribute("aria-valuetext", fmtDay(Math.round(value)));
   }

@@ -25,12 +25,17 @@ export function periodZoom() {
 // past them (all time, or a period at either end of the history) is trimmed to the points that exist
 export function clampZoom(zoom, dates) {
   if (!dates?.length) return zoom;
-  return [Math.max(zoom[0], dates[0]), Math.min(zoom[1], dates[dates.length - 1])];
+  const first = dates[0], last = dates[dates.length - 1];
+  const lo = Math.max(zoom[0], first), hi = Math.min(zoom[1], last);
+  if (lo <= hi) return [lo, hi];
+  // A period wholly past them (near an end of a short history, with long slices): the nearest stretch of its length
+  const span = zoom[1] - zoom[0];
+  return zoom[0] > last ? [Math.max(first, last - span), last] : [first, Math.min(last, first + span)];
 }
 
 export function rollingSub(n, target, includeOther) {
   return `Share of listening time, ${target}-day rolling window` +
-    (includeOther ? "" : state.pinned.length ? `, among the ${noun().many} shown` : `, among your top ${n} ${noun().many}`) +
+    (includeOther ? "" : state.pinned.length ? `, among the ${noun().many} shown` : `, among your top ${Math.min(n, state.chartNames?.length ?? n)} ${noun().many}`) +
     (presetOf(state.range) === "all" ? "" : `, top ${noun().many} of ${presetLabel() === "Custom" ? "the selected period" : presetLabel()}`);
 }
 
@@ -202,7 +207,8 @@ export function paintBrush(_raw, morph = brushMorph) {
   }
   const { names, raw, data } = brushMemo;
   const { dates, share } = data;
-  if (!dates.length) return;
+  // Too short a history for any point: no bands, but the timeline still takes its ends and shows the window
+  if (!dates.length) return setBrushBands({ start: extent().lo, end: extent().hi, days: [], bands: [] }, morph);
   // The edges are the same every time, so they're worked out once
   if (!brushMemo.bands) {
     const total = dates.map((_, k) => names.reduce((t, _n, i) => t + (share[i][k] ?? 0), 0));
@@ -478,8 +484,8 @@ export function paintDiscovery() {
     heardMemo = { plays: state.plays, reach, items: genre ? agg.firstHeardTracks(state.plays, reach) : agg.firstHeard(state.plays, state.dim !== "track", state.dim !== "album", reach) };
   const all = heardMemo.items;
   const [artists, , , pins] = state.mixArgs;
-  const keyed = artists.filter((a) => state.colorSlots.has(a));
   const hidden = new Set(state.hidden);
+  const keyed = artists.filter((a) => state.colorSlots.has(a) && !hidden.has(a)); // (a hidden pin lights nothing, as elsewhere)
   const finds = ({ lo, hi }) => {
     const start = agg.dayToDate(lo).getTime(), end = agg.dayToDate(hi + 1).getTime();
     return all.filter((e) => e.t >= start && e.t < end && e.hours >= floor && !hidden.has(e.group ?? e.name));
@@ -606,7 +612,10 @@ function assignSlots(artists) {
     used.add(slot);
     state.colorSlots.set(artists[i], slot);
   };
-  const order = [...artists.keys()].sort((a, b) => state.pinned.includes(artists[b]) - state.pinned.includes(artists[a]));
+  // Who keeps their slot first: those already on screen (so pinning someone never recolors an artist in view, even
+  // a pinned one whose slot the newcomer once had), then pins, then the rest, each in rank order
+  const keepFirst = (i) => (shownSlots.has(artists[i]) ? 2 : 0) + (state.pinned.includes(artists[i]) ? 1 : 0);
+  const order = [...artists.keys()].sort((a, b) => keepFirst(b) - keepFirst(a));
   for (const i of order) {
     const had = state.colorSlots.get(artists[i]);
     if (had !== undefined && !used.has(had) && (shownSlots.has(artists[i]) || !vacated.has(had) || state.pinned.includes(artists[i]))) take(i, had);

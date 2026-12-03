@@ -22,7 +22,7 @@ function blurRing(v, sigma) {
   if (!(sigma > 0)) return v;
   const n = v.length, r = Math.ceil(sigma * 3);
   const w = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * sigma * sigma)));
-  return v.map((_, i) => w.reduce((s, wj, j) => s + wj * v[(i + j - r + n) % n], 0));
+  return v.map((_, i) => w.reduce((s, wj, j) => s + wj * v[(((i + j - r) % n) + n) % n], 0));
 }
 
 // The bands' shares through the day, as When you listened draws them: grid is clockBy's for n artists; returns, for
