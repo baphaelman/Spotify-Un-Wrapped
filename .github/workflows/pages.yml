@@ -31,10 +31,15 @@ jobs:
           mkdir _site
           cp -r index.html css js sample _site/
           python3 dev/stamp.py _site
+      # (the runner's own Python may refuse pip installs)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: pip install websocket-client
       - name: Serve it and check it in headless Chrome
         run: |
           python3 -m http.server 8770 --directory _site >/dev/null 2>&1 &
+          for i in $(seq 50); do curl -sf -o /dev/null http://localhost:8770/ && break; sleep 0.2; done
           python3 dev/ci_check.py google-chrome http://localhost:8770/ sample/history.json.gz
 
   deploy:
