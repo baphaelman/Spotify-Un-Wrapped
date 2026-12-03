@@ -157,6 +157,8 @@ for (const id of Object.keys(SLUG)) {
     if (tile.hidden === card.hidden) return;
     tile.hidden = card.hidden;
     arrange();
+    // (the address named it before its tile showed: fromHash passed it over at load)
+    if (!tile.hidden && !current && !flight && location.hash.slice(1) === entry.slug) open(entry, { push: false });
   };
   tile.hidden = card.hidden;
   new MutationObserver(shown).observe(card, { attributes: true, attributeFilter: ["hidden"] });
@@ -427,9 +429,15 @@ function fadeCanvas(card, opening, ms, from) {
   }
 }
 // The card's arrival (arrivals.js), with its thumbnail as drawn: true when it ran
+// (one that throws crossfades instead, rather than stranding the card mid-flight)
 function arrive(entry, to, ms) {
   const fn = ARRIVALS[entry.card.id];
-  return !!fn?.(entry.card, entry.tile.querySelector(".gal-thumb"), to, ms);
+  try {
+    return !!fn?.(entry.card, entry.tile.querySelector(".gal-thumb"), to, ms);
+  } catch (err) {
+    console.warn("Arrival failed; crossfading", err);
+    return false;
+  }
 }
 // Held on screen where it is (or at `r`) through a flight, above the grid and under the bar
 const PINNED = ["position", "left", "top", "width", "margin", "zIndex", "display"];
@@ -609,6 +617,7 @@ function close({ push = true } = {}) {
 }
 
 const step = (d) => {
+  if (!current) return;
   land();
   const list = order();
   open(list[(list.indexOf(current) + d + list.length) % list.length], { step: true });

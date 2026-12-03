@@ -51,9 +51,11 @@ import { tune } from "./tune.js";
 // Where a thumbnail's plot lands on its card's in a solid flight (gallery.js: the card's grid as wide as the
 // thumbnail, on its baseline): a point a fraction f across (or up) the thumbnail's grid is at at + k·f of the card's.
 // s: the card's pixels per thumbnail pixel.
-const gridOf = (c) => c.getModel().getComponent("grid").coordinateSystem.getRect();
+// (null when either has no grid: a chart drawn empty, Rank race over a period within one month)
+const gridOf = (c) => c.getModel()?.getComponent("grid")?.coordinateSystem?.getRect() ?? null;
 function landing(thumbEl, thumb, plot) {
   const a = gridOf(thumb), b = gridOf(plot), W = thumbEl.offsetWidth, H = thumbEl.offsetHeight;
+  if (!a || !b) return null;
   const s = b.width / W; // (the card's grid is as wide as the whole thumbnail)
   return { s, x: [a.x / W, a.width / W], y: [((H - a.y - a.height) * s) / b.height, (a.height * s) / b.height] };
 }
@@ -109,9 +111,10 @@ export const ARRIVALS = {
   "rank-card": (card, el, to, ms) => {
     const thumb = echarts.getInstanceByDom(el), plot = echarts.getInstanceByDom($("chart-rank"));
     const opt = thumb?.getOption(), series = opt?.series?.filter(Boolean); // (a series replaced away leaves a hole)
-    if (tune.rankThumb || !series?.length || !plot) return false;
+    const land = !tune.rankThumb && series?.length && plot && landing(el, thumb, plot);
+    if (!land) return false;
     const lines = new Map(series.map((s) => [s.id, { width: s.lineStyle.width, color: s.lineStyle.color, opacity: s.lineStyle.opacity }]));
-    return morphRankRace({ ...landing(el, thumb, plot), lines, n: series[0].data.length, MAX: Math.round(opt.yAxis[0].max - 0.4) }, to === "thumb", ms);
+    return morphRankRace({ ...land, lines, n: series[0].data.length, MAX: Math.round(opt.yAxis[0].max - 0.4) }, to === "thumb", ms);
   },
   // … Discovery: the card's own dots start as the thumbnail's, the same finds on the same axes squashed to its
   // height, and grow to the card's sizes as the dots the thumbnail left out grow from nothing and the names fade in
@@ -122,8 +125,9 @@ export const ARRIVALS = {
     const dots = new Map();
     // (one series: the chart's artists' dots are the ones with a border, in their colors)
     for (const s of opt.series.filter(Boolean)) for (const p of s.data) dots.set(p.name, p.itemStyle?.borderWidth ? { size: p.symbolSize, color: p.itemStyle.color, border: p.itemStyle.borderColor } : { size: p.symbolSize });
-    const [x] = opt.xAxis, [y] = opt.yAxis;
-    return morphDiscovery($("chart-discovery"), { ...landing(el, thumb, plot), dots, span: [x.min, x.max], floor: y.min, top: y.max }, to === "thumb", ms);
+    const [x] = opt.xAxis, [y] = opt.yAxis, land = landing(el, thumb, plot);
+    if (!land) return false;
+    return morphDiscovery($("chart-discovery"), { ...land, dots, span: [x.min, x.max], floor: y.min, top: y.max }, to === "thumb", ms);
   },
 
   // … When you listened: the thumbnail draws the card's own bands at its plot's shape, so the card's start as them,
@@ -134,6 +138,7 @@ export const ARRIVALS = {
     if (tune.clockThumb || !series?.length || !plot) return false;
     const max = opt.yAxis[0].max; // (the bands' tops in the thumbnail's grid, as a share of it)
     const look = landing(el, thumb, plot), b = gridOf(plot);
+    if (!look) return false;
     // (bands that would stand taller than the card's canvas reaches would be cut: then it crossfades)
     if ((look.y[0] + look.y[1] / max) * b.height > b.y + b.height + 0.5) return false;
     return morphClock($("chart-clock"), { ...look, n: series.length, edges: series.map((s) => s.data.map(([h, y]) => [h, y / max])) }, to === "thumb", ms);
