@@ -220,6 +220,7 @@ const smooth = (a, w = 2, wrap = false) => Array.from(a, (_, i) => {
 });
 // Stacked shares among the chart's artists, each a tinted band under a line in its color
 function shareBands(t, d, rows) {
+  if (!rows.length) return []; // (no artists yet: the Genres view before any genre is in)
   const tot = rows[0].map((_, j) => rows.reduce((s, r) => s + r[j], 0) || 1);
   return d.artists.map((n, i) => ({
     type: "line", stack: "a", id: n, symbol: "none", smooth: 0.3,
