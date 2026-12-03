@@ -34,7 +34,7 @@ Deploy them yourself with the Supabase CLI; don't hand the owner a file to paste
   device and unguessable from the plays; an account export's is random, kept on the device (`store.js` `deviceKey`).
   Saved with the plays. Re-sharing replaces the summary, and only the key's holder can remove it. The old key (the
   first 200 plays alone, which the public sample reproduces for the owner) is moved off whenever files are read
-  (`main.js` `moveLegacy`); the server can't tell the two apart.
+  (`main.js` `reshare`, which also re-shares a shared summary from newly read files); the server can't tell the two apart.
 - **Minimum crowd of 5:** nothing is shown below 5 contributors, and an artist or track appears only once 5
   contributors have it.
 - **Known gap:** there's no rate limiting or bot check. Cloudflare Turnstile is the plan if spam shows up.

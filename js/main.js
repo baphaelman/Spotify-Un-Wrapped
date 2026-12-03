@@ -243,12 +243,13 @@ function renderShareState(text) {
   $("community-leave-state").textContent = text ?? "Your listening summary is in the community pool.";
 }
 
-// legacy: the old key of plays just read from files (summary.js legacyKey), whose summary moves to their key
+// legacy: the old key of plays just read from files (summary.js legacyKey); given, the summary is brought up to date
+// with them (reshare)
 async function refreshShareState(legacy = null) {
   if (state.sample) return renderShareState();
   try {
     state.shared = await api.isShared(state.key);
-    if (legacy && (await moveLegacy(legacy))) state.shared = true;
+    if (legacy && (await reshare(legacy))) state.shared = true;
     renderShareState();
   } catch (err) {
     console.error(err);
@@ -256,13 +257,15 @@ async function refreshShareState(legacy = null) {
   }
 }
 
-// A summary shared under the old key (summary.js legacyKey): shared again under this data's key, then removed from the
-// old one, so nobody holding the plays alone (the sample data) can replace or remove it. Only once the files are read:
-// a history remembered from before has only the old key. True if it moved
-async function moveLegacy(legacy) {
-  if (legacy === state.key || !(await api.isShared(legacy))) return false;
+// Once files are read, a shared summary follows them: one under their key is shared again from them (a newer export
+// replaces the older one's), and one under the old key (summary.js legacyKey) moves to theirs, removed from the old
+// one so nobody holding the plays alone (the sample data) can replace or remove it. A history remembered from before
+// has only the old key, so this waits for the files. True if there's a summary
+async function reshare(legacy) {
+  const old = legacy !== state.key && (await api.isShared(legacy));
+  if (!state.shared && !old) return false;
   await api.submitSummary(state.key, buildSummary(state.raw));
-  await api.deleteSummary(legacy);
+  if (old) await api.deleteSummary(legacy);
   return true;
 }
 

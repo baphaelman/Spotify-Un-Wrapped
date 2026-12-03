@@ -41,7 +41,7 @@ export function buildSummary(plays) {
 //   the device (store.js deviceKey), so a newer export loaded there replaces the old summary
 // Saved with the plays (store.js), as a remembered history has no IPs.
 // legacyKey is the key before these: the first 200 plays as the page keeps them, which the sample data (the author's)
-// reproduces. Data remembered from before still uses it; reading the files moves its summary (main.js moveLegacy)
+// reproduces. Data remembered from before still uses it; reading the files moves its summary (main.js reshare)
 export async function legacyKey(plays) {
   const text = plays.slice(0, 200).map((p) => `${p.t}|${p.ms}|${p.track}|${p.artist}`).join("\n");
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
