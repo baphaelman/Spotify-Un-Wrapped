@@ -33,7 +33,13 @@ export const artistRanks = (artists) =>
 export const submitFeedback = (message, asker) => rpc("submit_feedback", { p_message: message, p_asker: asker });
 export const myReplies = (asker) => rpc("my_replies", { p_asker: asker });
 export const dismissReply = (asker, id) => rpc("dismiss_reply", { p_asker: asker, p_id: id });
-export const listFeedback = (admin) => rpc("list_feedback", { p_admin: admin });
-export const setFeedbackDone = (admin, id, done) => rpc("set_feedback_done", { p_admin: admin, p_id: id, p_done: done });
-export const deleteFeedback = (admin, id) => rpc("delete_feedback", { p_admin: admin, p_id: id });
-export const replyFeedback = (admin, id, reply) => rpc("reply_feedback", { p_admin: admin, p_id: id, p_reply: reply });
+// The inbox's calls answer a refused passphrase with { error } rather than failing (schema.sql _admin_denied)
+async function inbox(fn, args) {
+  const r = await rpc(fn, args);
+  if (r?.error) throw new Error(r.error);
+  return r;
+}
+export const listFeedback = (admin) => inbox("list_feedback", { p_admin: admin });
+export const setFeedbackDone = (admin, id, done) => inbox("set_feedback_done", { p_admin: admin, p_id: id, p_done: done });
+export const deleteFeedback = (admin, id) => inbox("delete_feedback", { p_admin: admin, p_id: id });
+export const replyFeedback = (admin, id, reply) => inbox("reply_feedback", { p_admin: admin, p_id: id, p_reply: reply });

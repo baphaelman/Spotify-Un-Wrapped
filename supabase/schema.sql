@@ -223,6 +223,28 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public._is_admin(text) from public, anon, authenticated;
 
+-- Wrong passphrases: after 10 in an hour (from anyone) the inbox's functions refuse every passphrase until the hour's
+-- out, so it can't be guessed. To let yourself back in sooner: delete from public.admin_failures;
+-- Those functions answer a refusal with {"error": ...} rather than raising, as raising would undo the record of it
+-- (api.js turns it back into an error).
+create table if not exists public.admin_failures (at timestamptz not null default now());
+alter table public.admin_failures enable row level security;
+revoke all on public.admin_failures from anon, authenticated;
+
+-- Why p_admin may not use the inbox (recording it if wrong), or null if it may
+create or replace function public._admin_denied(p_admin text) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from admin_failures where at > now() - interval '1 hour') >= 10 then
+    return 'too many wrong passphrases, try again in an hour';
+  end if;
+  if _is_admin(p_admin) then return null; end if;
+  delete from admin_failures where at < now() - interval '1 day';
+  insert into admin_failures default values;
+  return 'wrong passphrase';
+end $$;
+revoke execute on function public._admin_denied(text) from public, anon, authenticated;
+
 drop function if exists public.submit_feedback(text, text); -- (before the asker's token)
 create or replace function public.submit_feedback(p_message text, p_contact text default null, p_asker text default null)
 returns void language plpgsql security definer set search_path = public as $$
@@ -241,35 +263,45 @@ begin
 end $$;
 
 create or replace function public.list_feedback(p_admin text)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare denied text := _admin_denied(p_admin);
 begin
-  if not _is_admin(p_admin) then raise exception 'wrong passphrase'; end if;
+  if denied is not null then return jsonb_build_object('error', denied); end if;
   return coalesce((select jsonb_agg(to_jsonb(f) order by f.done, f.created_at desc) from feedback f), '[]'::jsonb);
 end $$;
 
-create or replace function public.set_feedback_done(p_admin text, p_id bigint, p_done boolean)
-returns void language plpgsql security definer set search_path = public as $$
+drop function if exists public.set_feedback_done(text, bigint, boolean); -- (returned void before the lockout)
+create function public.set_feedback_done(p_admin text, p_id bigint, p_done boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare denied text := _admin_denied(p_admin);
 begin
-  if not _is_admin(p_admin) then raise exception 'wrong passphrase'; end if;
+  if denied is not null then return jsonb_build_object('error', denied); end if;
   update feedback set done = p_done where id = p_id;
+  return null;
 end $$;
 
-create or replace function public.delete_feedback(p_admin text, p_id bigint)
-returns void language plpgsql security definer set search_path = public as $$
+drop function if exists public.delete_feedback(text, bigint); -- (returned void before the lockout)
+create function public.delete_feedback(p_admin text, p_id bigint)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare denied text := _admin_denied(p_admin);
 begin
-  if not _is_admin(p_admin) then raise exception 'wrong passphrase'; end if;
+  if denied is not null then return jsonb_build_object('error', denied); end if;
   delete from feedback where id = p_id;
+  return null;
 end $$;
 
 -- The owner's reply (empty takes it back); the asker sees it again even if they'd closed an earlier one
-create or replace function public.reply_feedback(p_admin text, p_id bigint, p_reply text)
-returns void language plpgsql security definer set search_path = public as $$
+drop function if exists public.reply_feedback(text, bigint, text); -- (returned void before the lockout)
+create function public.reply_feedback(p_admin text, p_id bigint, p_reply text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare denied text := _admin_denied(p_admin);
 begin
-  if not _is_admin(p_admin) then raise exception 'wrong passphrase'; end if;
+  if denied is not null then return jsonb_build_object('error', denied); end if;
   p_reply := nullif(btrim(coalesce(p_reply, '')), '');
   if length(p_reply) > 4000 then raise exception 'reply too long'; end if;
   update feedback set reply = p_reply, replied_at = case when p_reply is null then null else now() end, reply_seen = false
   where id = p_id;
+  return null;
 end $$;
 
 -- The asker's replies they haven't closed yet, oldest first

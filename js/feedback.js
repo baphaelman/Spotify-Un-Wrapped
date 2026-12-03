@@ -163,7 +163,13 @@ async function openInbox() {
   $("inbox-login").hidden = false;
   if (stored()) {
     admin = stored();
-    try { await refresh(); return; } catch { store(""); }
+    try {
+      await refresh();
+      return;
+    } catch (err) {
+      if (err.message === "wrong passphrase") store("");
+      else $("inbox-status").textContent = err.message;
+    }
   }
   $("inbox-pass").focus();
 }
