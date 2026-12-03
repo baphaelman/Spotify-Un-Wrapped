@@ -71,7 +71,12 @@ stage.setAttribute("aria-hidden", "true");
 
 // "Missing something?", once, right under the period bar: ask for a graph, or make one
 const ask = make("div", "gal-ask");
-ask.append(make("h4", "", "Missing something?"), make("p", "", "Ask for a graph you'd like to see, or make your own: the site is open source."));
+// (#left-out: what the graphs leave out of the reader's files, podcasts and audiobooks, when there are any; main.js)
+const leftOut = make("span");
+leftOut.id = "left-out";
+const askText = make("p");
+askText.append(leftOut, "Ask for a graph you'd like to see, or make your own: the site is open source.");
+ask.append(make("h4", "", "Missing something?"), askText);
 const acts = make("div", "gal-ask-actions");
 const req = make("button", "ghost", "Ask for a graph");
 req.type = "button";

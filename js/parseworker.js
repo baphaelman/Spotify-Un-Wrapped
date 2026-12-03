@@ -2,7 +2,9 @@
 // freezes the page: whatever the user dropped (zip, folder's files, JSON files) -> a flat list of plays:
 // { t: epoch ms, ms: ms played, artist, track, album, skipped, id, rs, re }
 // A classic worker, not a module, so it can load JSZip with importScripts (see loadJSZip).
-// Messages out: { progress: text, frac: 0..1 } along the way, then { packed, key } (see pack, contentKey) or { error }.
+// Messages out: { progress: text, frac: 0..1 } along the way, then { packed, key, left } (see pack, contentKey, parse)
+// or { error }.
+
 // JSZip from cdnjs, fetched the first time a zip is dropped and run only if it matches the hash cdnjs publishes for it
 // (importScripts can't check one itself, so it runs the checked copy)
 const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
@@ -23,10 +25,14 @@ async function loadJSZip() {
 
 const EXTENDED = /Streaming_History_Audio.*\.json$/i;        // "Extended streaming history"
 const ACCOUNT = /StreamingHistory(_music)?_?\d*\.json$/i;     // older "Account data" export
+// Read only to count what the graphs leave out (parse's left): the extended export's video plays (video podcasts),
+// and the account export's podcasts
+const VIDEO = /Streaming_History_Video.*\.json$/i;
+const ACCOUNT_PODCAST = /StreamingHistory_podcast_?\d*\.json$/i;
+const base = (name) => name.split("/").pop();
 
 function isHistoryFile(name) {
-  const base = name.split("/").pop();
-  return EXTENDED.test(base) || (ACCOUNT.test(base) && !/podcast/i.test(base));
+  return [EXTENDED, ACCOUNT, VIDEO, ACCOUNT_PODCAST].some((re) => re.test(base(name)));
 }
 
 // Unzipping and reading the files is the first half of the bar, parsing them the second
@@ -102,24 +108,35 @@ async function parse(files) {
   if (!jsons.length) {
     throw new Error("No streaming history found. Look for files named Streaming_History_Audio_*.json.");
   }
-  const extended = jsons.filter((j) => EXTENDED.test(j.name.split("/").pop()));
+  const of = (re) => jsons.filter((j) => re.test(base(j.name)));
+  const extended = of(EXTENDED);
   // The account export only covers the last year; if extended history is present it's a superset.
-  const use = extended.length ? extended : jsons;
+  const use = extended.length ? extended : of(ACCOUNT);
   const normalize = extended.length ? normalizeExtended : normalizeAccount;
+  const others = extended.length ? of(VIDEO) : of(ACCOUNT_PODCAST);
 
-  const plays = [];
-  for (const [i, j] of use.entries()) {
-    progress(`Reading ${j.name.split("/").pop()} (${i + 1}/${use.length})…`, 0.5 + i / use.length / 2);
+  // left: the ms of podcasts and audiobooks in the files, which the graphs leave out (main.js says how much)
+  const plays = [], left = { podcast: 0, audiobook: 0 };
+  const count = (r) => {
+    if (r.episode_name || r.episode_show_name || r.spotify_episode_uri) left.podcast += r.ms_played || 0;
+    else if (r.audiobook_title || r.audiobook_chapter_title || r.audiobook_uri) left.audiobook += r.ms_played || 0;
+    else if (r.podcastName || r.episodeName) left.podcast += r.msPlayed || 0; // (account export)
+  };
+  const all = [...use, ...others];
+  for (const [i, j] of all.entries()) {
+    progress(`Reading ${base(j.name)} (${i + 1}/${all.length})…`, 0.5 + i / all.length / 2);
+    const music = i < use.length;
     for (const r of JSON.parse(j.text)) {
-      const p = normalize(r);
+      const p = music ? normalize(r) : null;
       if (p && !Number.isNaN(p.t)) plays.push(p);
+      else if (!p) count(r);
     }
   }
   if (!plays.length) throw new Error("Those files didn't contain any music plays.");
   plays.sort((a, b) => a.t - b.t);
   progress("Drawing your graphs…", 1);
   const extendedPlays = normalize === normalizeExtended;
-  return { plays, extended: extendedPlays, key: extendedPlays ? await contentKey(plays) : null };
+  return { plays, extended: extendedPlays, key: extendedPlays ? await contentKey(plays) : null, left };
 }
 
 // The plays as columns: typed arrays, handed over without a copy, and each string once. Posted as objects, the page
@@ -146,9 +163,9 @@ function pack(plays, extended) {
 
 onmessage = async (e) => {
   try {
-    const { plays, extended, key } = await parse(e.data.files);
+    const { plays, extended, key, left } = await parse(e.data.files);
     const packed = pack(plays, extended);
-    postMessage({ packed, key }, Object.values(packed.cols).map((c) => c.buffer));
+    postMessage({ packed, key, left }, Object.values(packed.cols).map((c) => c.buffer));
   } catch (err) {
     postMessage({ error: err.message || String(err) });
   }

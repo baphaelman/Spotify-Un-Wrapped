@@ -6,6 +6,7 @@ const STORE = "data";
 const KEY = "plays";
 const SHARE_KEY = "key";        // the community key of the plays remembered (summary.js)
 const DEVICE_KEY = "device-key"; // an account export's community key, kept through "Forget my data"
+const LEFT = "left";            // the podcasts and audiobooks the graphs leave out of the plays remembered (parse.js)
 
 function open() {
   return new Promise((resolve, reject) => {
@@ -32,19 +33,19 @@ async function run(mode, fn) {
   }
 }
 
-export async function savePlays(plays, key) {
+export async function savePlays(plays, key, left) {
   try {
-    await run("readwrite", (s) => [s.put(plays, KEY), s.put(key, SHARE_KEY)]);
+    await run("readwrite", (s) => [s.put(plays, KEY), s.put(key, SHARE_KEY), s.put(left, LEFT)]);
   } catch (err) {
     console.warn("Couldn't remember data on this device", err);
   }
 }
 
-// { plays, key } (key undefined for data remembered before keys were saved), or null
+// { plays, key, left } (key and left undefined for data remembered before they were saved), or null
 export async function loadPlays() {
   try {
-    const [plays, key] = await run("readonly", (s) => [s.get(KEY), s.get(SHARE_KEY)]);
-    return Array.isArray(plays) && plays.length ? { plays, key } : null;
+    const [plays, key, left] = await run("readonly", (s) => [s.get(KEY), s.get(SHARE_KEY), s.get(LEFT)]);
+    return Array.isArray(plays) && plays.length ? { plays, key, left } : null;
   } catch (err) {
     console.warn("Couldn't read remembered data", err);
     return null;
@@ -53,7 +54,7 @@ export async function loadPlays() {
 
 export async function clearPlays() {
   try {
-    await run("readwrite", (s) => [s.delete(KEY), s.delete(SHARE_KEY)]);
+    await run("readwrite", (s) => [s.delete(KEY), s.delete(SHARE_KEY), s.delete(LEFT)]);
   } catch (err) {
     console.warn("Couldn't forget data", err);
   }

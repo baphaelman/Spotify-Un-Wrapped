@@ -11,6 +11,8 @@ Spotify Wrapped is interesting but shallow. Turns out if you have Premium, you c
 1. Request your data: go to [Spotify's privacy settings](https://www.spotify.com/account/privacy/), scroll to *Download your data*, check **Extended streaming history** and click *Request data*. Spotify emails you a zip, usually within a few days
 2. Open the site and drop in `my_spotify_data.zip`, its unzipped folder, or the `Streaming_History_Audio_*.json` files. The older *Account data* export (`StreamingHistory_music_*.json`, last year only) works too
 
+It's all about music: podcasts and audiobooks aren't in the graphs, but the page tells you how many hours of them your files had.
+
 ![The landing page](docs/images/landing.png)
 
 **Your files never leave your browser.** Everything is computed on your device, and it keeps the data until you click *Forget my data* in the settings. The only things looked up online are artist pictures and album covers (from Spotify) and artists' genres (from MusicBrainz and LastFM).

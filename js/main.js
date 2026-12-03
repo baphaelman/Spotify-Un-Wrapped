@@ -1,5 +1,6 @@
 import { parseFiles, filesFromDataTransfer } from "./parse.js";
 import * as agg from "./aggregate.js";
+import { fmtH } from "./format.js";
 import { focusEvery } from "./every.js";
 import { focusArtist, focusMonthly, focusClock, focusDiscovery, onFocusChange, onSelectionChange, hiddenIn, setHidden, currentZoom } from "./charts.js";
 import { setBrushData, brushRange, glideBrushRange } from "./brush.js";
@@ -50,11 +51,11 @@ async function load(files) {
   try {
     setStatus("Reading files…", false, 0);
     const read = await parseFiles(files, (msg, frac) => setStatus(msg, false, frac));
-    const { plays } = read, key = read.key ?? (await deviceKey());
+    const { plays, left } = read, key = read.key ?? (await deviceKey());
     // The full bar shows before the graphs' first draw takes the page's thread
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    await open(plays, false, key);
-    savePlays(plays, key);
+    await open(plays, false, key, left);
+    savePlays(plays, key, left);
     const legacy = await legacyKey(plays);
     if ($("share-optin").checked) share(legacy);
     else refreshShareState(legacy);
@@ -65,9 +66,11 @@ async function load(files) {
 }
 
 // The page opens as the address left it (link.js): its view, period, artist count and pins, where this data has them
-// key: the community key (summary.js), or none for data remembered before keys were saved, which keeps the old one
-async function open(plays, sample = false, key = null) {
+// key: the community key (summary.js), or none for data remembered before keys were saved, which keeps the old one;
+// left: the ms of podcasts and audiobooks in the files (parse.js), which the graphs leave out
+async function open(plays, sample = false, key = null, left = null) {
   state.raw = plays;
+  sayLeftOut(left);
   state.sample = sample;
   const link = readLink();
   state.pinned = [];
@@ -89,6 +92,16 @@ async function open(plays, sample = false, key = null) {
   syncSample();
   showDashboard(link.range);
   if (state.dim === "genre") startGenres();
+}
+
+// "Missing something?" under the period bar first says what the files had that the graphs leave out (#left-out)
+function sayLeftOut(left) {
+  const h = (k) => (left?.[k] || 0) / 3.6e6;
+  const parts = [["podcasts", h("podcast")], ["audiobooks", h("audiobook")]].filter(([, hours]) => hours >= 1 / 60);
+  const what = parts.map(([w]) => w).join(" and ");
+  $("left-out").textContent = parts.length
+    ? `${what[0].toUpperCase() + what.slice(1)} aren't in these graphs (${parts.map(([, hours]) => fmtH(hours)).join(" and ")} in your files). `
+    : "";
 }
 
 // The sample data: opened from the landing page, never saved on this device (so a visitor's own remembered plays
@@ -118,7 +131,7 @@ function syncSample() {
   if (wantsSample()) return openSample();
   const saved = await loadPlays();
   if (!saved || state.plays) return;
-  await open(saved.plays, false, saved.key);
+  await open(saved.plays, false, saved.key, saved.left);
   refreshShareState();
 })();
 
