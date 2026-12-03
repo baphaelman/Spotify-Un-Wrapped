@@ -129,5 +129,7 @@ set in `js/config.js`; its tables and functions are in [`supabase/schema.sql`](s
 
 [`rolling_window.py`](rolling_window.py) is the original pandas/Plotly prototype the Top Artists View grew from.
 
+The code is MIT licensed (see [LICENSE](LICENSE)).
+
 ## AI Note
 Claude made everything, I understand none of the server the backend, and I don't know the specifics of the graph backend. I made versions of most of these visualizations on Jupyter notebooks before asking Claude to make an interactive website with them,, it's been growing on that project since.
