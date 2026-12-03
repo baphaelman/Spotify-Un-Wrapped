@@ -159,4 +159,9 @@ python3 dev/motion_check.py <port> [slice|slice-back|smooth|drag|preset|custom .
   explains the numbers. `custom --setup "<js>" --action "<js>"` measures anything else.
 - **`EVAL`** inspects chart state, e.g. shapes stuck in a highlight:
   `getZr().storage.getDisplayList(true).filter(e => e.currentStates?.length)`.
+- **`ci_check.py`** gates the deploy (`check` job in `pages.yml`, which `deploy` needs): it opens the stamped copy at
+  `?sample` in headless Chrome and fails on any exception, `console.error`, failed request or missing dashboard, then
+  compares total plays/hours, top artist/track and a year's top artist against the sample file. Supabase is blocked
+  in it. **If a definition in `aggregate.js` changes on purpose, update the Python's answers too.** Locally:
+  `python3 dev/ci_check.py "<browser binary>" http://localhost:<port>/` on a stamped copy (~12 s).
 - **Headless frames don't show how smooth an animation feels;** the owner judges that in a real browser.

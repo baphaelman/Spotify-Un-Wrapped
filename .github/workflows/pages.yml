@@ -18,7 +18,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Builds the stamped copy exactly as it will be deployed, opens it at ?sample in headless Chrome and fails on any
+  # exception, console.error, failed request, missing dashboard or wrong known answer (dev/ci_check.py). The deploy
+  # job needs it, so a broken page never goes live. Supabase is blocked in that browser (picture lookups cost Spotify calls).
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the site and stamp it
+        run: |
+          mkdir _site
+          cp -r index.html css js sample _site/
+          python3 dev/stamp.py _site
+      - run: pip install websocket-client
+      - name: Serve it and check it in headless Chrome
+        run: |
+          python3 -m http.server 8770 --directory _site >/dev/null 2>&1 &
+          python3 dev/ci_check.py google-chrome http://localhost:8770/ sample/history.json.gz
+
   deploy:
+    needs: check
     runs-on: ubuntu-latest
     environment:
       name: github-pages
