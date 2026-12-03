@@ -1,6 +1,6 @@
 # Builds dev/site/: the app plus test pages that load real streaming history without a drag-and-drop.
 # Re-run after every change to index.html (the test pages are copies of it).
-#   python3 dev/harness.py [data_dir]      (default: ../spotify/datas/Spotify Extended Streaming History)
+#   python3 dev/harness.py [data_dir]      (default: ../archive/spotify/datas/Spotify Extended Streaming History)
 # Then serve it:  cd dev/site && python3 -m http.server 8765
 #   test.html  loads the data, then runs the hash actions below, then sets document.title = "DONE"
 #              #community  open Community · #preview  open the share preview
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "dev" / "site"
 # Agents work in worktrees under .claude/worktrees/, so look for the data next to the main checkout
 MAIN = (ROOT / subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip()).resolve().parent
-data = Path(sys.argv[1] if len(sys.argv) > 1 else MAIN.parent / "spotify/datas/Spotify Extended Streaming History").resolve()
+data = Path(sys.argv[1] if len(sys.argv) > 1 else MAIN.parent / "archive/spotify/datas/Spotify Extended Streaming History").resolve()
 
 SITE.mkdir(parents=True, exist_ok=True)
 for name, target in [("css", ROOT / "css"), ("js", ROOT / "js"), ("sample", ROOT / "sample"), ("img", ROOT / "img"), ("data", data)]:
