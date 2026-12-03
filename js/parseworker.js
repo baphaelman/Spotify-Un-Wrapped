@@ -1,9 +1,25 @@
 // Reads the dropped files off the page's thread (parse.js starts it), so unzipping and parsing a big history never
 // freezes the page: whatever the user dropped (zip, folder's files, JSON files) -> a flat list of plays:
 // { t: epoch ms, ms: ms played, artist, track, album, skipped, id, rs, re }
-// A classic worker, not a module, so it can load JSZip with importScripts.
+// A classic worker, not a module, so it can load JSZip with importScripts (see loadJSZip).
 // Messages out: { progress: text, frac: 0..1 } along the way, then { packed } (see pack) or { error }.
-importScripts("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
+// JSZip from cdnjs, fetched the first time a zip is dropped and run only if it matches the hash cdnjs publishes for it
+// (importScripts can't check one itself, so it runs the checked copy)
+const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+const JSZIP_SRI = "sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg==";
+async function loadJSZip() {
+  if (!self.JSZip) {
+    let code;
+    try {
+      code = await (await fetch(JSZIP, { integrity: JSZIP_SRI, referrerPolicy: "no-referrer" })).blob();
+    } catch {
+      throw new Error("Couldn't load what unzips the file. Check your connection, or drop the unzipped folder instead.");
+    }
+    const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+    try { importScripts(url); } finally { URL.revokeObjectURL(url); }
+  }
+  return self.JSZip;
+}
 
 const EXTENDED = /Streaming_History_Audio.*\.json$/i;        // "Extended streaming history"
 const ACCOUNT = /StreamingHistory(_music)?_?\d*\.json$/i;     // older "Account data" export
@@ -23,7 +39,7 @@ async function collectJson(files) {
     const at = i / files.length, step = 1 / files.length;
     if (/\.zip$/i.test(file.name)) {
       progress(`Unzipping ${file.name}…`, at / 2);
-      const zip = await JSZip.loadAsync(file);
+      const zip = await (await loadJSZip()).loadAsync(file);
       const entries = Object.values(zip.files).filter((e) => !e.dir && isHistoryFile(e.name));
       for (const [k, entry] of entries.entries()) {
         out.push({ name: entry.name, text: await entry.async("string") });

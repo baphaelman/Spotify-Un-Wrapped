@@ -8,6 +8,8 @@ import { tokens } from "./colors.js";
 import { writeLink } from "./link.js";
 
 const LIB = "https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js";
+// Its hash, as cdnjs publishes it: a changed copy doesn't run (index.html's scripts carry theirs)
+const LIB_SRI = "sha512-7tWCgq9tTYS/QkGVyKrtLpqAoMV9XIUxoou+sPUypsaZx56cYR/qio84fPK9EvJJtKvJEwt7vkn6je5UVzGevw==";
 const SCALE = 2, PAD = 24, FOOT = 40; // (css px: the margin around the card, and the footer's height)
 const SITE = "Spotify (Un)Wrapped";
 // A picture that can't be fetched (an artist's, from a server that won't share it) draws as nothing
@@ -21,7 +23,7 @@ const slug = () => location.hash.slice(1) || "graph";
 let lib = null;
 function loadLib() {
   return (lib ??= new Promise((resolve, reject) => {
-    const s = Object.assign(document.createElement("script"), { src: LIB });
+    const s = Object.assign(document.createElement("script"), { src: LIB, integrity: LIB_SRI, crossOrigin: "anonymous", referrerPolicy: "no-referrer" });
     s.onload = () => resolve(window.htmlToImage);
     s.onerror = () => {
       lib = null;
