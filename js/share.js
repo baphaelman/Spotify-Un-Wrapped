@@ -37,15 +37,22 @@ function loadLib() {
 let fonts = null;
 const fontCSS = async (card) => (fonts ??= (await loadLib()).getFontEmbedCSS(card).catch(() => ""));
 
+// The card open and at rest: in a flight (the graph closing as the picture's made) a copy would carry its moves
+const still = (card) => openCard() === card && !!card.closest(".gallery.open");
+
+// The picture, or null if the graph stopped being open and at rest while it was made
 async function picture(card) {
   const { toCanvas } = await loadLib();
+  const fontEmbedCSS = await fontCSS(card);
+  if (!still(card)) return null;
   const t = tokens(), page = getComputedStyle(document.body).getPropertyValue("--page").trim();
   // (a slider's look is its thumb's pseudo-element, which a copy doesn't keep: drawn, it's the browser's own blue knob.
   // Its label and value stay)
   const shot = await toCanvas(card, {
-    pixelRatio: SCALE, backgroundColor: t.surface, imagePlaceholder: BLANK, fontEmbedCSS: await fontCSS(card),
+    pixelRatio: SCALE, backgroundColor: t.surface, imagePlaceholder: BLANK, fontEmbedCSS,
     filter: (n) => !(n instanceof HTMLInputElement && n.type === "range"),
   });
+  if (!still(card)) return null;
   const out = document.createElement("canvas");
   out.width = shot.width + 2 * PAD * SCALE;
   out.height = shot.height + (PAD + FOOT) * SCALE;
@@ -94,8 +101,10 @@ document.addEventListener("pointerdown", (e) => {
 menu.addEventListener("keydown", (e) => {
   const items = [...menu.querySelectorAll(".controls-item")];
   const i = items.indexOf(document.activeElement);
-  if (e.key === "Escape") closeMenu(true);
-  else if (e.key === "Tab") closeMenu();
+  if (e.key === "Escape") {
+    e.preventDefault(); // (only the menu: the gallery leaves the open graph be)
+    closeMenu(true);
+  } else if (e.key === "Tab") closeMenu();
   else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
@@ -115,12 +124,14 @@ function report(item, text, ms = 1200) {
 for (const item of menu.querySelectorAll(".controls-item")) item.dataset.label = item.textContent;
 
 menu.querySelector('[data-act="image"]').addEventListener("click", async (e) => {
-  const item = e.currentTarget, card = openCard();
+  const item = e.currentTarget, card = openCard(), name = `unwrapped-${slug()}.png`; // (named now: ‹ › may move on)
   if (!card || item.disabled) return;
   item.disabled = true;
   item.textContent = "Making the image…";
   try {
-    save(await picture(card), `unwrapped-${slug()}.png`);
+    const blob = await picture(card);
+    if (!blob) return report(item, item.dataset.label, 0);
+    save(blob, name);
     report(item, "Downloaded ✓");
   } catch (err) {
     console.error(err);

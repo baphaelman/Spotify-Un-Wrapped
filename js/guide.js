@@ -177,5 +177,8 @@ document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest(".help")) closeHelp();
 });
 $("help-panel").addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeHelp(true);
+  if (e.key === "Escape") {
+    e.preventDefault(); // (only the menu: the gallery leaves the open graph be)
+    closeHelp(true);
+  }
 });

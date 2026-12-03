@@ -253,8 +253,10 @@ document.addEventListener("pointerdown", (e) => {
 $("year-menu").addEventListener("keydown", (e) => {
   const items = [...$("year-menu").children];
   const i = items.indexOf(document.activeElement);
-  if (e.key === "Escape") closeYearMenu(true);
-  else if (e.key === "Tab") closeYearMenu();
+  if (e.key === "Escape") {
+    e.preventDefault(); // (only the menu: the gallery leaves the open graph be)
+    closeYearMenu(true);
+  } else if (e.key === "Tab") closeYearMenu();
   else if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
     if (i >= 0) chooseYear(items[i].dataset.value);

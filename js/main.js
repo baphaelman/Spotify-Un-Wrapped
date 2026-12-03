@@ -227,8 +227,10 @@ document.addEventListener("pointerdown", (e) => {
 $("controls-panel").addEventListener("keydown", (e) => {
   const items = [...$("controls-panel").querySelectorAll(".controls-item:not([hidden])")];
   const i = items.indexOf(document.activeElement);
-  if (e.key === "Escape") closeControls(true);
-  else if (e.key === "Tab") closeControls();
+  if (e.key === "Escape") {
+    e.preventDefault(); // (only the menu: the gallery leaves the open graph be)
+    closeControls(true);
+  } else if (e.key === "Tab") closeControls();
   else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();

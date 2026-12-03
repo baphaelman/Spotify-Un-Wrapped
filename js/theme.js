@@ -153,8 +153,10 @@ document.addEventListener("pointerdown", (e) => {
 $("palette-menu").addEventListener("keydown", (e) => {
   const items = [...$("palette-menu").querySelectorAll(".palette-option")];
   const i = items.indexOf(document.activeElement);
-  if (e.key === "Escape") closePaletteMenu(true);
-  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+  if (e.key === "Escape") {
+    e.preventDefault(); // (only the menu: the gallery leaves the open graph be)
+    closePaletteMenu(true);
+  } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
   }
