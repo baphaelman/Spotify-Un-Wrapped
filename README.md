@@ -4,7 +4,7 @@ Spotify Wrapped is interesting but shallow. Turns out if you have Premium, you c
 
 **Try it:** https://baphaelman.github.io/Spotify-Un-Wrapped/ (no export yet? click *Try it with sample data*)
 
-![The dashboard: the period bar, the listening mix and the Top Artists View](docs/images/dashboard.png)
+![The page with the sample data: the period bar, and the gallery of graphs under it](docs/images/dashboard.png)
 
 ## Getting started
 
@@ -134,4 +134,4 @@ set in `js/config.js`; its tables and functions are in [`supabase/schema.sql`](s
 The code is MIT licensed (see [LICENSE](LICENSE)).
 
 ## AI Note
-Claude made everything, I understand none of the server the backend, and I don't know the specifics of the graph backend. I made versions of most of these visualizations on Jupyter notebooks before asking Claude to make an interactive website with them,, it's been growing on that project since.
+Claude made everything, I understand none of the server or the backend, and I don't know the specifics of the graph backend. I made versions of most of these visualizations on Jupyter notebooks before asking Claude to make an interactive website with them, and it's been growing on that project since.
