@@ -11,7 +11,7 @@ const LIB = "https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-t
 // Its hash, as cdnjs publishes it: a changed copy doesn't run (index.html's scripts carry theirs)
 const LIB_SRI = "sha512-7tWCgq9tTYS/QkGVyKrtLpqAoMV9XIUxoou+sPUypsaZx56cYR/qio84fPK9EvJJtKvJEwt7vkn6je5UVzGevw==";
 const SCALE = 2, PAD = 24, FOOT = 40; // (css px: the margin around the card, and the footer's height)
-const SITE = "Spotify (Un)Wrapped";
+const SITE = "Spotify (Un)Wrapped", LOGO = 18; // (the logo beside it, css px)
 // A picture that can't be fetched (an artist's, from a server that won't share it) draws as nothing
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 
@@ -71,7 +71,26 @@ async function picture(card) {
   g.fillStyle = t.primary;
   g.textAlign = "right";
   g.fillText(SITE, out.width - PAD * SCALE, y);
+  const logo = await logoImage(LOGO * SCALE);
+  if (logo) g.drawImage(logo, out.width - PAD * SCALE - g.measureText(SITE).width - (LOGO + 7) * SCALE, y - LOGO * SCALE / 2);
   return new Promise((resolve) => out.toBlob(resolve, "image/png"));
+}
+
+// The logo, beside the site's name: the header's, with its colours written in (as a picture it can't read the page's CSS)
+function logoImage(px) {
+  const live = document.querySelector(".topbar .logo");
+  if (!live) return Promise.resolve(null);
+  const copy = live.cloneNode(true), from = live.querySelectorAll("path");
+  copy.querySelectorAll("path").forEach((p, i) => {
+    const cs = getComputedStyle(from[i]);
+    p.setAttribute("fill", cs.fill);
+    p.setAttribute("stroke", cs.stroke);
+  });
+  copy.setAttribute("width", px);
+  copy.setAttribute("height", px);
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+  return img.decode().then(() => img, () => null);
 }
 
 function save(blob, name) {

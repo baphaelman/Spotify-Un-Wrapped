@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="img/logo-dark.svg"><img src="img/logo-light.svg" width="88" alt="The (Un)Wrapped logo: four coloured bands bound together on the left, opening into sound waves on the right"></picture>
+
 # Spotify (Un)Wrapped
 
 Spotify Wrapped is interesting but shallow. Turns out if you have Premium, you can access all the data they use to make your Wrapped, for free. **(Un)Wrapped** then creates beautiful visualizations and charts, inviting you to interact with your listening habits with more depth than a yearly slideshow.
