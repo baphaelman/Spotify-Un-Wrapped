@@ -1,18 +1,26 @@
 // Thin client for the Postgres functions in supabase/schema.sql.
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 
+// A request that hangs fails like any other after this long, rather than leaving "Sharing…" up for good
+const TIMEOUT_MS = 15000;
+
 async function rpc(fn, args = {}) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-    method: "POST",
-    headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify(args),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.message || `Request failed (${res.status})`);
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(args),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.message || `Request failed (${res.status})`);
+    }
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  } catch (err) {
+    throw err.name === "TimeoutError" ? new Error("the server took too long to answer") : err;
   }
-  const text = await res.text();
-  return text ? JSON.parse(text) : null;
 }
 
 export const submitSummary = (key, summary) => rpc("submit_summary", { p_key: key, p_summary: summary });
