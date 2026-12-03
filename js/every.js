@@ -699,7 +699,8 @@ function pickRaster(v, x, y) {
   if (!best) return null;
   const { run, layer } = best;
   // The play under the pointer: the first of the run still playing at that time of day
-  const at = agg.dayToDate(v.lo + best.day).getTime() + ((y - GRID.top) / v.pph) * HOUR;
+  const d = agg.dayToDate(v.lo + best.day);
+  const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, ((y - GRID.top) / v.pph) * HOUR).getTime(); // (by the clock: an hour off on DST days otherwise)
   const p = run.plays.find((p) => at <= p.t) ?? run.plays.at(-1);
   const col = mix(v.t.surface, v.colorOf.get(layer), 0.9);
   const sub = p.track && p.track !== shownName(p.artist) ? `<div>${esc(p.track)}${p.by && p.by !== p.artist ? ` · ${esc(p.by)}` : ""}</div>` : "";

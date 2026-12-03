@@ -188,7 +188,7 @@ function frame(now) {
   const dt = last ? Math.min(100, now - last) : 0; // (a frame after a stall moves on as one ordinary frame would)
   last = now;
   if (playing) {
-    t += (dt / playMs()) * span() * speed;
+    t += (dt / 1000) * tune.raceRate * speed; // (playMs()'s pace, without dividing by a one-day period's zero span)
     if (t >= built.hi) {
       t = built.hi;
       setPlaying(false);
