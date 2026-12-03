@@ -5,13 +5,19 @@
 
 import { MORPH_MS, STAGGER_MS, STAGGER_MAX_MS, EASE_IN_OUT, dur, flip, tweenNumber } from "./motion.js";
 
-// A value's leading number ("1,204 plays", "3.5 h"), so it can count to its next value
+// A value's leading number ("1,204 plays", "3.5 h"), so it can count to its next value. Whole numbers are grouped in
+// the reader's locale ("1.204" in German, "1 204" in French) and decimals have one digit (format.js), so a separator
+// followed by three digits is a group and one followed by fewer is the decimal point, whichever character each is
 const countOf = (text) => {
-  const m = /^(\d[\d,]*(?:\.(\d+))?)(.*)$/.exec(text);
-  return m ? { n: +m[1].replace(/,/g, ""), dec: m[2]?.length ?? 0, suffix: m[3] } : null;
+  const m = /^(\d+(?:[^\d ]\d{3}(?!\d))*)(?:([.,])(\d{1,2})(?!\d))?(.*)$/.exec(text);
+  if (!m) return null;
+  return { n: +(m[1].replace(/\D/g, "") + (m[3] ? "." + m[3] : "")), dec: m[3]?.length ?? 0, point: m[2], suffix: m[4] };
 };
-const formatCount = ({ dec, suffix }) => (n) =>
-  n.toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec }) + suffix;
+// Written back as it was read: the whole part grouped as the locale does, the decimals after the same point
+const formatCount = ({ dec, point, suffix }) => (n) => {
+  const [whole, frac] = n.toFixed(dec).split(".");
+  return (+whole).toLocaleString() + (dec ? point + frac : "") + suffix;
+};
 
 export function renderList(ol, rows) {
   const old = new Map([...ol.children].filter((li) => li._key != null).map((li) => [li._key, li]));
