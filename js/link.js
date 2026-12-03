@@ -34,7 +34,7 @@ export function readLink() {
     dim,
     range,
     n: Number.isInteger(n) && n >= +input.min && n <= +input.max ? n : null,
-    pins: q.getAll("pin").slice(-MAX_PINS),
+    pins: [...new Set(q.getAll("pin"))].slice(-MAX_PINS),
   };
 }
 

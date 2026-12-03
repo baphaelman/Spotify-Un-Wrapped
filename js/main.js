@@ -376,6 +376,7 @@ $("see-everything").addEventListener("click", () => {
 const REGENRE_MS = 3000;
 let regenreTimer = 0;
 let genresAsked = null; // the plays asked about
+let genresIn = null; // the plays whose genres have all come in
 function startGenres() {
   if (genresAsked === state.raw) return;
   genresAsked = state.raw;
@@ -384,6 +385,7 @@ function startGenres() {
     regenreTimer = setTimeout(regenre, REGENRE_MS);
   };
   askGenres(state.raw, onChange, agg.filterRange(state.raw, state.range.lo, state.range.hi)).finally(() => {
+    genresIn = state.raw;
     if (!regenreTimer) regenre();
   });
 }
@@ -391,6 +393,11 @@ function regenre() {
   regenreTimer = 0;
   if (state.dim !== "genre" || !state.raw) return;
   applyDim();
+  // Every genre in, a pin that names none of them (one an address brought) goes
+  if (genresIn === state.raw) {
+    const names = new Set(state.artists.map((a) => a.name));
+    state.pinned = state.pinned.filter((p) => names.has(p));
+  }
   renderDependents();
   renderRollingChart(periodZoom(), true);
 }
@@ -534,7 +541,9 @@ $("view-tabs").addEventListener("click", (e) => {
 function showDashboard(range = null) {
   showView("you");
   const sel = $("year-filter");
-  sel.replaceChildren(new Option("All time", "all"), ...agg.years(state.plays).map((y) => new Option(y, y)));
+  // (a history within one year has only "All time": the year would be the same days, a › that goes nowhere)
+  const years = agg.years(state.raw);
+  sel.replaceChildren(new Option("All time", "all"), ...(years.length > 1 ? years : []).map((y) => new Option(y, y)));
   const e = extent();
   setBrushData(e.lo, e.hi);
   // Open on the most recent year; "All time" is one click (or ‹ steps) away
