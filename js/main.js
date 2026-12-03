@@ -87,6 +87,9 @@ async function open(plays, sample = false, key = null, left = null) {
   const names = new Set(state.artists.map((a) => a.name));
   state.pinned = state.dim === "genre" ? link.pins : link.pins.filter((p) => names.has(p));
   state.key = sample ? null : key ?? (await legacyKey(plays));
+  // Data remembered from before keys were saved has only the old key. It isn't shared from here (that put a second
+  // summary beside the one its files share), only once the files are read again
+  state.oldKey = !sample && !key;
   state.shared = null;
   setStatus("");
   syncSample();
@@ -248,6 +251,11 @@ function renderShareState(text) {
     $("share-toggle").hidden = $("community-leave").hidden = $("share-cta").hidden = true;
     return;
   }
+  if (state.oldKey && state.shared === false && !text) {
+    $("share-state").textContent = "To share with the community, load your files again: this device remembers them from an older version of the page.";
+    $("share-toggle").hidden = $("community-leave").hidden = $("share-cta").hidden = true;
+    return;
+  }
   $("share-cta").hidden = state.sample || state.shared !== false || !state.plays;
   $("share-cta").disabled = text === "Sharing…";
   $("share-cta").textContent = text?.startsWith("Couldn't") ? `${text}. Try again` : "Share with the community";
@@ -285,7 +293,7 @@ async function reshare(legacy) {
 }
 
 async function share(legacy = null) {
-  if (state.sample) return;
+  if (state.sample || state.oldKey) return;
   renderShareState("Sharing…");
   try {
     await api.submitSummary(state.key, buildSummary(state.raw));

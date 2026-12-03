@@ -17,7 +17,7 @@ export const $ = (id) => document.getElementById(id);
 // [artists, slots, includeOther, pins] (pins: { has, toggle }), so the graphs that follow the rolling chart redraw
 // with its artists and pin through it; rollingview.js sets it, null before the first draw and after a reset.
 export const state = {
-  raw: null, plays: null, range: null, view: "you", key: null, shared: null, smoothify: "auto",
+  raw: null, plays: null, range: null, view: "you", key: null, oldKey: false, shared: null, smoothify: "auto",
   pinned: [], hidden: [], artists: [], colorSlots: new Map(), dim: "artist", owner: null, dims: new Map(),
   split: { artist: "track", album: "track", genre: "artist" }, sample: false, mixArgs: null,
 };
