@@ -4,6 +4,8 @@
 const DB = "unwrapped";
 const STORE = "data";
 const KEY = "plays";
+const SHARE_KEY = "key";        // the community key of the plays remembered (summary.js)
+const DEVICE_KEY = "device-key"; // an account export's community key, kept through "Forget my data"
 
 function open() {
   return new Promise((resolve, reject) => {
@@ -19,8 +21,9 @@ async function run(mode, fn) {
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
+      // fn makes one request, or several (and gets their results in order)
       const req = fn(tx.objectStore(STORE));
-      tx.oncomplete = () => resolve(req.result);
+      tx.oncomplete = () => resolve(Array.isArray(req) ? req.map((r) => r.result) : req.result);
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
     });
@@ -29,18 +32,19 @@ async function run(mode, fn) {
   }
 }
 
-export async function savePlays(plays) {
+export async function savePlays(plays, key) {
   try {
-    await run("readwrite", (s) => s.put(plays, KEY));
+    await run("readwrite", (s) => [s.put(plays, KEY), s.put(key, SHARE_KEY)]);
   } catch (err) {
     console.warn("Couldn't remember data on this device", err);
   }
 }
 
+// { plays, key } (key undefined for data remembered before keys were saved), or null
 export async function loadPlays() {
   try {
-    const plays = await run("readonly", (s) => s.get(KEY));
-    return Array.isArray(plays) && plays.length ? plays : null;
+    const [plays, key] = await run("readonly", (s) => [s.get(KEY), s.get(SHARE_KEY)]);
+    return Array.isArray(plays) && plays.length ? { plays, key } : null;
   } catch (err) {
     console.warn("Couldn't read remembered data", err);
     return null;
@@ -49,8 +53,25 @@ export async function loadPlays() {
 
 export async function clearPlays() {
   try {
-    await run("readwrite", (s) => s.delete(KEY));
+    await run("readwrite", (s) => [s.delete(KEY), s.delete(SHARE_KEY)]);
   } catch (err) {
     console.warn("Couldn't forget data", err);
+  }
+}
+
+// An account export's community key (summary.js): random, made the first time one is read on this device and kept
+// through "Forget my data", so reading it again (or a newer one) shares under the same key. Without storage, a new
+// one each time
+export async function deviceKey() {
+  const make = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    const had = await run("readonly", (s) => s.get(DEVICE_KEY));
+    if (had) return had;
+    const key = make();
+    await run("readwrite", (s) => s.put(key, DEVICE_KEY));
+    return key;
+  } catch (err) {
+    console.warn("Couldn't keep a key on this device", err);
+    return make();
   }
 }

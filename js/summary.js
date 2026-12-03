@@ -34,9 +34,15 @@ export function buildSummary(plays) {
   };
 }
 
-// Stable per-person key: re-uploading the same (or a newer) export yields the same key,
-// because Spotify history always starts at the same first plays.
-export async function submissionKey(plays) {
+// The key a summary is shared under (the server keeps only its hash), which anyone who has it can replace or remove:
+// - a full export: a hash of its first 200 plays with their IP addresses (parseworker.js contentKey), the same on any
+//   device and for every later export, since the history always starts with the same plays
+// - an account export (the last year only, so its first plays move on with each new one): a random key made once on
+//   the device (store.js deviceKey), so a newer export loaded there replaces the old summary
+// Saved with the plays (store.js), as a remembered history has no IPs.
+// legacyKey is the key before these: the first 200 plays as the page keeps them, which the sample data (the author's)
+// reproduces. Data remembered from before still uses it; reading the files moves its summary (main.js moveLegacy)
+export async function legacyKey(plays) {
   const text = plays.slice(0, 200).map((p) => `${p.t}|${p.ms}|${p.track}|${p.artist}`).join("\n");
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");

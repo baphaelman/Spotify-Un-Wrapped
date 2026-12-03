@@ -29,8 +29,12 @@ Deploy them yourself with the Supabase CLI; don't hand the owner a file to paste
   `supabase db query --linked --project-ref qvsoxqeuvpnryitechsf -f <file>.sql`, in a `begin; … commit;`.
 - **The shared summary** (`summary.js`) holds totals, the top 500 artists and tracks with hours, and the 168-cell
   clock. Nothing else leaves the browser.
-- **Submission key:** sha256 of the user's first 200 plays. Re-uploading replaces the old summary, and only someone
-  with the data can delete it.
+- **Submission key** (`summary.js` explains them): a full export's is a hash of its first 200 plays with their IP
+  addresses and shuffle flags (`parseworker.js` `contentKey`), which the sample data doesn't have, so the same on any
+  device and unguessable from the plays; an account export's is random, kept on the device (`store.js` `deviceKey`).
+  Saved with the plays. Re-sharing replaces the summary, and only the key's holder can remove it. The old key (the
+  first 200 plays alone, which the public sample reproduces for the owner) is moved off whenever files are read
+  (`main.js` `moveLegacy`); the server can't tell the two apart.
 - **Minimum crowd of 5:** nothing is shown below 5 contributors, and an artist or track appears only once 5
   contributors have it.
 - **Known gap:** there's no rate limiting or bot check. Cloudflare Turnstile is the plan if spam shows up.

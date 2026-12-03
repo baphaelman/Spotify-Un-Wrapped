@@ -7,10 +7,10 @@ import { FADE_MS, MORPH_MS, EASE_IN_OUT } from "./motion.js";
 import { setupMix, highlightMix, placeMix } from "./mix.js";
 import { setupSkips, highlightSkips } from "./skips.js";
 import { buildTunes, useTunes, tunesChanged, setTune, tune } from "./tune.js";
-import { buildSummary, submissionKey } from "./summary.js";
+import { buildSummary, legacyKey } from "./summary.js";
 import { renderCommunity } from "./community.js";
 import * as api from "./api.js";
-import { savePlays, loadPlays, clearPlays } from "./store.js";
+import { savePlays, loadPlays, clearPlays, deviceKey } from "./store.js";
 import { forgetCovers } from "./covers.js";
 import { askGenres } from "./genres.js";
 import { $, state, startPan, onPan, noun, NOUN, START_WINDOW, RESIZES, extent, shownPlays, hooks, otherLabel, MAX_PINS, look } from "./state.js";
@@ -49,13 +49,15 @@ function setStatus(msg, isError = false, frac = null) {
 async function load(files) {
   try {
     setStatus("Reading files…", false, 0);
-    const plays = await parseFiles(files, (msg, frac) => setStatus(msg, false, frac));
+    const read = await parseFiles(files, (msg, frac) => setStatus(msg, false, frac));
+    const { plays } = read, key = read.key ?? (await deviceKey());
     // The full bar shows before the graphs' first draw takes the page's thread
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    await open(plays);
-    savePlays(plays);
-    if ($("share-optin").checked) share();
-    else refreshShareState();
+    await open(plays, false, key);
+    savePlays(plays, key);
+    const legacy = await legacyKey(plays);
+    if ($("share-optin").checked) share(legacy);
+    else refreshShareState(legacy);
   } catch (err) {
     console.error(err);
     setStatus(err.message, true);
@@ -63,7 +65,8 @@ async function load(files) {
 }
 
 // The page opens as the address left it (link.js): its view, period, artist count and pins, where this data has them
-async function open(plays, sample = false) {
+// key: the community key (summary.js), or none for data remembered before keys were saved, which keeps the old one
+async function open(plays, sample = false, key = null) {
   state.raw = plays;
   state.sample = sample;
   const link = readLink();
@@ -80,7 +83,7 @@ async function open(plays, sample = false) {
   // (a genre's names come once the genres are in, so its pins are kept as they are)
   const names = new Set(state.artists.map((a) => a.name));
   state.pinned = state.dim === "genre" ? link.pins : link.pins.filter((p) => names.has(p));
-  state.key = sample ? null : await submissionKey(plays);
+  state.key = sample ? null : key ?? (await legacyKey(plays));
   state.shared = null;
   setStatus("");
   syncSample();
@@ -113,9 +116,9 @@ function syncSample() {
 // Returning visitor: reopen the data remembered on this device, or the sample data if the address asks for it
 (async () => {
   if (wantsSample()) return openSample();
-  const plays = await loadPlays();
-  if (!plays || state.plays) return;
-  await open(plays);
+  const saved = await loadPlays();
+  if (!saved || state.plays) return;
+  await open(saved.plays, false, saved.key);
   refreshShareState();
 })();
 
@@ -136,8 +139,16 @@ $("skips-reread").addEventListener("click", () => $("file-input").click());
 $("skips-other").addEventListener("change", () => state.mixArgs && renderMix(...state.mixArgs));
 $("mix-other").addEventListener("change", () => state.mixArgs && renderMix(...state.mixArgs));
 
-$("reset").addEventListener("click", () => {
+$("reset").addEventListener("click", async () => {
   if (!state.sample) {
+    // Once the data's forgotten only reading the files again could remove a shared summary, so it can go now too
+    if (state.shared && confirm("Also remove your listening summary from the community pool?")) {
+      try {
+        await api.deleteSummary(state.key);
+      } catch (err) {
+        console.error(err);
+      }
+    }
     clearPlays();
     forgetCovers();
   }
@@ -232,10 +243,12 @@ function renderShareState(text) {
   $("community-leave-state").textContent = text ?? "Your listening summary is in the community pool.";
 }
 
-async function refreshShareState() {
+// legacy: the old key of plays just read from files (summary.js legacyKey), whose summary moves to their key
+async function refreshShareState(legacy = null) {
   if (state.sample) return renderShareState();
   try {
     state.shared = await api.isShared(state.key);
+    if (legacy && (await moveLegacy(legacy))) state.shared = true;
     renderShareState();
   } catch (err) {
     console.error(err);
@@ -243,11 +256,22 @@ async function refreshShareState() {
   }
 }
 
-async function share() {
+// A summary shared under the old key (summary.js legacyKey): shared again under this data's key, then removed from the
+// old one, so nobody holding the plays alone (the sample data) can replace or remove it. Only once the files are read:
+// a history remembered from before has only the old key. True if it moved
+async function moveLegacy(legacy) {
+  if (legacy === state.key || !(await api.isShared(legacy))) return false;
+  await api.submitSummary(state.key, buildSummary(state.raw));
+  await api.deleteSummary(legacy);
+  return true;
+}
+
+async function share(legacy = null) {
   if (state.sample) return;
   renderShareState("Sharing…");
   try {
     await api.submitSummary(state.key, buildSummary(state.raw));
+    if (legacy && legacy !== state.key) await api.deleteSummary(legacy);
     state.shared = true;
     renderShareState();
   } catch (err) {
@@ -270,8 +294,8 @@ async function unshare() {
   }
 }
 
-$("share-toggle").addEventListener("click", share);
-$("share-cta").addEventListener("click", share);
+$("share-toggle").addEventListener("click", () => share());
+$("share-cta").addEventListener("click", () => share());
 $("share-remove").addEventListener("click", unshare);
 $("share-preview").addEventListener("click", () => {
   // One line per artist/track entry so it's easy to scan

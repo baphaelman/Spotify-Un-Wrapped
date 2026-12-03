@@ -41,7 +41,8 @@ function unpack({ n, extended, strs, cols }) {
   return plays;
 }
 
-// The plays in the files, read by a worker; onProgress(text, frac) hears how far it's got (frac 0..1)
+// The plays in the files, read by a worker, and a full export's community key (null for an account export; see
+// summary.js): { plays, key }. onProgress(text, frac) hears how far it's got (frac 0..1)
 export function parseFiles(files, onProgress) {
   // The worker's URL carries the modules' own ?v= stamp (dev/stamp.py), so a deploy never pairs it with an old one
   const worker = new Worker(new URL("parseworker.js" + new URL(import.meta.url).search, import.meta.url));
@@ -49,7 +50,7 @@ export function parseFiles(files, onProgress) {
     worker.onmessage = ({ data }) => {
       if (data.progress) return onProgress?.(data.progress, data.frac);
       worker.terminate();
-      data.error ? reject(new Error(data.error)) : resolve(unpack(data.packed));
+      data.error ? reject(new Error(data.error)) : resolve({ plays: unpack(data.packed), key: data.key });
     };
     worker.onerror = (e) => {
       e.preventDefault();

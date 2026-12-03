@@ -2,7 +2,7 @@
 // freezes the page: whatever the user dropped (zip, folder's files, JSON files) -> a flat list of plays:
 // { t: epoch ms, ms: ms played, artist, track, album, skipped, id, rs, re }
 // A classic worker, not a module, so it can load JSZip with importScripts (see loadJSZip).
-// Messages out: { progress: text, frac: 0..1 } along the way, then { packed } (see pack) or { error }.
+// Messages out: { progress: text, frac: 0..1 } along the way, then { packed, key } (see pack, contentKey) or { error }.
 // JSZip from cdnjs, fetched the first time a zip is dropped and run only if it matches the hash cdnjs publishes for it
 // (importScripts can't check one itself, so it runs the checked copy)
 const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
@@ -69,7 +69,20 @@ function normalizeExtended(r) {
     re: r.reason_end || "",
     // Spotify's ID for the track (spotify:track:<id>), which finds its album cover (covers.js)
     id: r.spotify_track_uri?.split(":")[2] || undefined,
+    // For contentKey only, never packed: the IP address it was played from and whether shuffle was on
+    ip: r.ip_addr ?? r.ip_addr_decrypted ?? "",
+    sh: r.shuffle ? 1 : 0,
   };
+}
+
+// A full export's community key (summary.js): a hash of its first 200 plays with what the page never keeps or
+// publishes, the IP address each came from and whether shuffle was on, so nobody can make it from the plays alone (the
+// sample data has the author's). The same export gives the same key on any device. Made here, so the IPs never reach
+// the page; "v2" keeps it apart from the old key (summary.js legacyKey)
+async function contentKey(plays) {
+  const text = "v2\n" + plays.slice(0, 200).map((p) => `${p.t}|${p.ms}|${p.track}|${p.artist}|${p.ip}|${p.sh}`).join("\n");
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function normalizeAccount(r) {
@@ -105,7 +118,8 @@ async function parse(files) {
   if (!plays.length) throw new Error("Those files didn't contain any music plays.");
   plays.sort((a, b) => a.t - b.t);
   progress("Drawing your graphs…", 1);
-  return { plays, extended: normalize === normalizeExtended };
+  const extendedPlays = normalize === normalizeExtended;
+  return { plays, extended: extendedPlays, key: extendedPlays ? await contentKey(plays) : null };
 }
 
 // The plays as columns: typed arrays, handed over without a copy, and each string once. Posted as objects, the page
@@ -132,9 +146,9 @@ function pack(plays, extended) {
 
 onmessage = async (e) => {
   try {
-    const { plays, extended } = await parse(e.data.files);
+    const { plays, extended, key } = await parse(e.data.files);
     const packed = pack(plays, extended);
-    postMessage({ packed }, Object.values(packed.cols).map((c) => c.buffer));
+    postMessage({ packed, key }, Object.values(packed.cols).map((c) => c.buffer));
   } catch (err) {
     postMessage({ error: err.message || String(err) });
   }
