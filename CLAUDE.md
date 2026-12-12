@@ -99,6 +99,8 @@ from `rollingview.js`.
 
 ## Read the doc before touching its area
 
+The selected landing-page design is [Time Machine](docs/time-machine.html). Open the prototype locally and drag through the sample months. Use it as the reference for a future first-visit page. The current landing page is still live.
+
 - **`docs/motion.md`** before adding or changing any animation.
 - **`docs/rolling-chart.md`** before touching `renderRolling` or its hover, pins or morphs.
 - **`docs/genres.md`** before the Genres view, `genres.js` or `supabase/functions/genres`. Genres never cost Spotify
