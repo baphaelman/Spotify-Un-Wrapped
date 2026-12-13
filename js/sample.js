@@ -3,10 +3,26 @@
 // It's gzipped columnar JSON, unzipped here with DecompressionStream, and turned back into parse.js's plays.
 const URL_ = "sample/history.json.gz";
 
+// The file, unzipped, fetched once: the landing page starts it while the visitor plays with the Time Machine
+// (landing.js), so opening the sample doesn't wait. A failed fetch is forgotten, so the next try fetches again
+let pending = null;
+export function prefetchSample() {
+  pending ??= (async () => {
+    const res = await fetch(URL_);
+    if (!res.ok) throw new Error(`Couldn't load the sample data (${res.status})`);
+    return new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).json();
+  })().catch((err) => {
+    pending = null;
+    throw err;
+  });
+  // (a prefetch nobody waits on shouldn't report its failure as unhandled)
+  pending.catch(() => {});
+  return pending;
+}
+
+// The plays, built afresh each time (the page keeps and changes what it's given)
 export async function loadSample() {
-  const res = await fetch(URL_);
-  if (!res.ok) throw new Error(`Couldn't load the sample data (${res.status})`);
-  const d = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).json();
+  const d = await prefetchSample();
   const tracks = d.tracks.map(([track, a, al, id]) => ({ track, artist: d.artists[a], album: d.albums[al], id: id || undefined }));
   // Each list holds play indices as gaps after the last
   const indices = (gaps = []) => {

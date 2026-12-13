@@ -8,6 +8,7 @@
 #              #split-album / #split-track / #split-artist  split the rolling chart's bands into albums or songs
 #              #m18  18 monthly bars · #n10  10 artists · #n5  5 artists · #five  5 artists + "Everyone else" (actions combine, e.g. #n5-albums)
 #   plain.html reopens data remembered from an earlier test.html visit; title "DONE <ms>" once shown
+#   landing.html the first-visit page (the Time Machine) as someone with nothing remembered sees it; title "DONE"
 import json, os, subprocess, sys
 from pathlib import Path
 
@@ -77,4 +78,7 @@ try { const k = "unwrapped-genres"; localStorage.setItem(k, JSON.stringify({ ...
 
 (SITE / "test.html").write_text(html.replace("</body>", test_hook + "</body>"))
 (SITE / "plain.html").write_text(html.replace("</body>", plain_hook + "</body>"))
+# (the remembered plays are hidden from it: indexedDB.open never answers, so the page stays on the landing page)
+landing_hook = """<script>indexedDB.open = () => ({}); setTimeout(() => (document.title = "DONE"), 1000);</script>"""
+(SITE / "landing.html").write_text(html.replace("<head>", "<head>" + landing_hook, 1))
 print(f"dev/site ready: {len(files)} history files from {data}")

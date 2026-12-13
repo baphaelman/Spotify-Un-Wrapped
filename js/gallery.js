@@ -641,3 +641,8 @@ addEventListener("popstate", () => {
 });
 const atStart = fromHash();
 if (atStart) open(atStart, { push: false });
+// The address changed without a load (the landing page's "Explore this month"): open what it names
+export function openFromHash() {
+  const x = fromHash();
+  if (x && x !== current) open(x, { push: false });
+}

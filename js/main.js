@@ -17,7 +17,7 @@ import { askGenres } from "./genres.js";
 import { $, state, startPan, onPan, noun, NOUN, START_WINDOW, RESIZES, extent, shownPlays, hooks, otherLabel, MAX_PINS, look } from "./state.js";
 import { keyedPlays } from "./views.js";
 import "./theme.js"; // its controls wire themselves up
-import "./gallery.js"; // moves the graph cards into the gallery's tiles before anything draws
+import { openFromHash } from "./gallery.js"; // (first: it moves the graph cards into the gallery's tiles before anything draws)
 import { syncShare } from "./share.js"; // (after the gallery: its menu is in the gallery's header)
 import { paintThumbs, focusThumbs } from "./thumbs.js";
 import { periodZoom, renderRollingChart, brushMorph, paintBrush, paintClock, paintEvery, paintMonthly, paintDiscovery, FLOORS, renderMix, setBrushMorph, setBrushFocus, syncSplit } from "./rollingview.js";
@@ -29,6 +29,7 @@ import { paintRanking } from "./ranking.js";
 import { paintRankRace, focusRankRace } from "./rankrace.js";
 import { paintRace, paintRate } from "./race.js";
 import { loadSample } from "./sample.js";
+import { setupLanding } from "./landing.js";
 import { paintSunburst, focusSunburst } from "./sunburst.js";
 
 // The modules under this one call these back through hooks (state.js)
@@ -56,9 +57,7 @@ async function load(files) {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     await open(plays, false, key, left);
     savePlays(plays, key, left);
-    const legacy = await legacyKey(plays);
-    if ($("share-optin").checked) share(legacy);
-    else refreshShareState(legacy);
+    refreshShareState(await legacyKey(plays));
   } catch (err) {
     console.error(err);
     setStatus(err.message, true);
@@ -108,7 +107,7 @@ function sayLeftOut(left) {
 }
 
 // The sample data: opened from the landing page, never saved on this device (so a visitor's own remembered plays
-// stay as they were) and never shared, whatever the landing page's checkbox says
+// stay as they were) and never shared
 async function openSample() {
   try {
     setStatus("Loading the sample data…");
@@ -120,6 +119,15 @@ async function openSample() {
   }
 }
 $("sample-open").addEventListener("click", openSample);
+// The Time Machine's "Explore this month": the sample on that month, on "Inside your top…", as the address
+// ?sample&from=…&to=…#inside would open it, without a reload
+setupLanding({
+  explore(from, to) {
+    history.replaceState(history.state, "", `${location.pathname}?sample&from=${from}&to=${to}#inside`);
+    openFromHash();
+    openSample();
+  },
+});
 
 // Settings say whose data this is: the sample can't be shared, and leaving it forgets nothing
 function syncSample() {
@@ -202,7 +210,10 @@ function showView(view) {
   }
   closeControls();
   closeHelp();
-  if (view === "community") renderCommunity(state.sample ? null : state.raw);
+  if (view === "community") {
+    syncJoin();
+    renderCommunity(state.sample ? null : state.raw);
+  }
 }
 
 // The settings behind the gear in the top bar: sharing and forgetting the loaded data
@@ -246,6 +257,7 @@ $("tab-community").addEventListener("click", () => showView("community"));
 // ---------- Sharing ----------
 
 function renderShareState(text) {
+  syncJoin(text);
   if (state.sample) {
     $("share-state").textContent = "Sample data: the author's listening history. Nothing here is shared.";
     $("share-toggle").hidden = $("community-leave").hidden = $("share-cta").hidden = true;
@@ -264,6 +276,17 @@ function renderShareState(text) {
   $("share-toggle").hidden = state.shared !== false;
   $("community-leave").hidden = !state.shared;
   $("community-leave-state").textContent = text ?? "Your listening summary is in the community pool.";
+}
+
+// The Community tab's invitation to join the pool: before any files, a word on where to start; with files read and
+// not shared, the button. Not for the sample, for a shared summary, or while the page checks
+function syncJoin(text) {
+  const mine = !!state.raw && !state.sample;
+  $("community-join").hidden = state.sample || state.shared === true || (mine && (state.oldKey || state.shared == null) && !text);
+  $("community-join-later").hidden = mine;
+  $("community-join-row").hidden = !mine;
+  $("community-share").disabled = text === "Sharing…";
+  $("community-share").textContent = text === "Sharing…" ? "Adding…" : text?.startsWith("Couldn't share") ? `${text}. Try again` : "Add my anonymous summary";
 }
 
 // legacy: the old key of plays just read from files (summary.js legacyKey); given, the summary is brought up to date
@@ -300,6 +323,7 @@ async function share(legacy = null) {
     if (legacy && legacy !== state.key) await api.deleteSummary(legacy);
     state.shared = true;
     renderShareState();
+    if (state.view === "community") renderCommunity(state.raw);
   } catch (err) {
     console.error(err);
     renderShareState(`Couldn't share: ${err.message}`);
@@ -322,6 +346,8 @@ async function unshare() {
 
 $("share-toggle").addEventListener("click", () => share());
 $("share-cta").addEventListener("click", () => share());
+$("community-share").addEventListener("click", () => share());
+$("community-preview").addEventListener("click", () => $("share-preview").click());
 $("share-remove").addEventListener("click", unshare);
 $("share-preview").addEventListener("click", () => {
   // One line per artist/track entry so it's easy to scan
