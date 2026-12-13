@@ -35,16 +35,16 @@ function hoursNumber(h) {
   return [v.toLocaleString(), plural(v, "hour")];
 }
 
-// The period's listening in even slices, a row per item, smoothed well: the poster wants flowing shapes, not every week
+// The period's listening in even slices, a row per item, smoothed a lot: the poster wants calm swells, not every week
 function slices(plays, names, lo, hi) {
-  const span = hi - lo + 1, n = Math.max(2, Math.min(120, span < 14 ? span : Math.round(span / 3)));
+  const span = hi - lo + 1, n = Math.max(2, Math.min(90, span < 14 ? span : Math.round(span / 3)));
   const t0 = dayToDate(lo).getTime(), t1 = dayToDate(hi + 1).getTime();
   const rows = names.map(() => new Float64Array(n)), at = new Map(names.map((nm, i) => [nm, i]));
   for (const p of plays) {
     const r = at.get(p.artist), i = Math.floor(((p.t - t0) / (t1 - t0)) * n);
     if (r !== undefined && i >= 0 && i < n) rows[r][i] += p.ms;
   }
-  const passes = Math.max(4, Math.round(n / 6));
+  const passes = Math.max(4, Math.round(2 * (n / 13) ** 2)); // (a blur about a thirteenth of the period wide: long, calm swells)
   return rows.map((row) => {
     let v = [...row];
     for (let pass = 0; pass < passes; pass++) v = v.map((_, i) => (v[Math.max(0, i - 1)] + v[i] * 2 + v[Math.min(v.length - 1, i + 1)]) / 4);
@@ -67,6 +67,8 @@ function subject(name) {
     rows: slices(rangePlays(), names, lo, hi),
     colors: names.map((n) => (state.colorSlots.has(n) ? t.series[state.colorSlots.get(n)] : t.accent)),
     labels: names.map((n) => keyed.title?.get(n) ?? n),
+    ranks: names.map((n) => ranked.findIndex(([r]) => r === n) + 1),
+    hours: names.map((n) => rangeTotals().items.get(n)?.hours ?? 0),
     lit: name === null ? -1 : names.indexOf(name),
   };
   if (name === null) {
@@ -147,16 +149,18 @@ function fit(g, text, maxW, size, min, font) {
 function trace(g, pts, move) {
   if (move) g.moveTo(...pts[0]);
   else g.lineTo(...pts[0]);
+  // (Catmull-Rom: each point keeps the slope its neighbours give it, so a slope runs smooth instead of in steps)
+  const p = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
   for (let i = 1; i < pts.length; i++) {
-    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], mx = (ax + bx) / 2;
-    g.bezierCurveTo(mx, ay, mx, by, bx, by);
+    const [x0, y0] = p(i - 2), [x1, y1] = p(i - 1), [x2, y2] = p(i), [x3, y3] = p(i + 1);
+    g.bezierCurveTo(x1 + (x2 - x0) / 6, y1 + (y2 - y0) / 6, x2 - (x3 - x1) / 6, y2 - (y3 - y1) / 6, x2, y2);
   }
 }
 
 // The art: the key's items as one flowing stream around a middle line, like the logo's bands. The picked item sits at
 // its heart in full colour with a light edge along its top (a pin's outline); the others are their own colours, faint,
-// biggest nearest the middle, a hair of the poster between bands. A period card shows them all in colour. Only the
-// thickest few dim bands carry their names (the picked one's is the title)
+// biggest nearest the middle. A period card shows them all in colour, a hair of the poster between bands. The names
+// are in the ranked key under it (key()), not on the bands
 function stream(g, s, x0, x1, top, bottom, k, c) {
   const n = s.rows[0]?.length ?? 0, m = s.rows.length;
   if (!m) return;
@@ -200,40 +204,42 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
     line(mid0, light, 3);
     line(mid0 + 1, light, 3);
   }
-
-  // a few names, where their band is thickest and there's room
-  const placed = [], edge = Math.round(n * 0.1), size = Math.round(27 * k);
-  g.textBaseline = "middle";
-  g.font = `500 ${size}px ${c.sans}`;
-  let named = 0;
-  for (const b of [...order].sort((a, b) => sum(s.rows[b]) - sum(s.rows[a]))) {
-    if (b === s.lit || named >= (s.lit < 0 ? 6 : 4)) continue;
-    const j = order.indexOf(b);
-    let best = -1, thick = 0;
-    for (let i = edge; i < n - edge; i++) {
-      const th = edges[j][i] - edges[j + 1][i];
-      if (th > thick) { thick = th; best = i; }
-    }
-    if (best < 0 || thick < size * 1.7) continue;
-    let text = s.labels[b];
-    while (text.length > 2 && g.measureText(text).width > 380 * k) text = text.slice(0, -2) + "…";
-    const w = g.measureText(text).width;
-    const x = Math.min(Math.max(xs[best] - w / 2, x0 + 48 * k), x1 - 48 * k - w);
-    const y = (edges[j][best] + edges[j + 1][best]) / 2;
-    const i0 = Math.floor(((x - x0) / (x1 - x0)) * (n - 1)), i1 = Math.ceil(((x + w - x0) / (x1 - x0)) * (n - 1));
-    let fits = true;
-    for (let i = Math.max(0, i0); i <= Math.min(n - 1, i1); i++) {
-      if (edges[j][i] < y + size * 0.6 || edges[j + 1][i] > y - size * 0.6) { fits = false; break; }
-    }
-    if (!fits) continue;
-    const box = [x - 16, y - size, x + w + 16, y + size];
-    if (placed.some((p) => box[0] < p[2] && p[0] < box[2] && box[1] < p[3] && p[1] < box[3])) continue;
-    placed.push(box);
-    named++;
-    g.fillStyle = s.lit < 0 ? alpha(c.bg, 0.8) : alpha(c.ink, 0.62);
-    g.fillText(text, x, y);
-  }
 }
+// The ranked key under the stream: rank, a dot of the item's colour, its name and hours, in columns down then across.
+// The picked item is bright and bold, the rest quieter
+function key(g, s, x, top, cols, rows, k, c) {
+  const items = s.rows.map((_, b) => b).sort((a, b) => s.hours[b] - s.hours[a]).slice(0, cols * rows);
+  const colW = (W - 2 * M) / cols, rowH = 54 * k, size = Math.round(30 * k);
+  g.textBaseline = "middle";
+  items.forEach((b, i) => {
+    const cx = x + Math.floor(i / rows) * colW, cy = top + (i % rows) * rowH + rowH / 2;
+    const picked = b === s.lit, quiet = s.lit >= 0 && !picked;
+    g.font = `400 ${Math.round(24 * k)}px ${c.mono}`;
+    g.fillStyle = alpha(c.ink2, quiet ? 0.7 : 1);
+    g.textAlign = "right";
+    g.fillText(String(s.ranks[b] || ""), cx + 34 * k, cy + 1);
+    g.textAlign = "left";
+    g.fillStyle = s.colors[b];
+    g.beginPath();
+    g.arc(cx + 58 * k, cy, 9 * k, 0, Math.PI * 2);
+    g.fill();
+    const hrs = hoursNumber(s.hours[b]).join(" ").replace(/ hours?$/, " h").replace(/ minutes?$/, " min");
+    g.font = `400 ${Math.round(24 * k)}px ${c.mono}`;
+    const hw = g.measureText(hrs).width;
+    g.font = `${picked ? 700 : 500} ${size}px ${c.sans}`;
+    const room = colW - 82 * k - hw - 32 * k;
+    let name = s.labels[b];
+    while (name.length > 2 && g.measureText(name).width > room) name = name.slice(0, -2) + "…";
+    g.fillStyle = quiet ? alpha(c.ink, 0.72) : c.ink;
+    g.fillText(name, cx + 80 * k, cy);
+    const nw = g.measureText(name).width;
+    g.font = `400 ${Math.round(24 * k)}px ${c.mono}`;
+    g.fillStyle = alpha(c.ink2, quiet ? 0.7 : 1);
+    g.fillText(hrs, cx + 80 * k + nw + 16 * k, cy + 1);
+  });
+  return Math.min(items.length, rows) * rowH;
+}
+
 function cover(g, img, w, h) {
   const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
   const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
@@ -261,13 +267,16 @@ async function draw(d, size, img) {
   const words = 30 * k + 22 * k + nameH + (d.sub ? 22 * k + 44 * k : 0);
   const foot = H - 64 - 44, datesY = foot - 56 * k - 32 * k;
 
-  let textTop, numTop, streamTop, streamBottom;
+  // the key: two columns, as many rows as it needs (a square has room for three)
+  const keyRows = Math.min(sq ? 3 : 5, Math.ceil(d.stream.rows.length / 2)), keyH = keyRows * 54 * k;
+  let textTop, numTop, streamTop, streamBottom, keyTop;
   if (sq) {
     textTop = M;
     const head = Math.max(avatar, words);
     numTop = datesY - 36 - numH;
-    streamTop = textTop + head + 48;
-    streamBottom = numTop - 44;
+    keyTop = numTop - 40 - keyH;
+    streamTop = textTop + head + 40;
+    streamBottom = keyTop - 32;
     if (avatar) {
       const ay = textTop + (head - avatar) / 2;
       g.save();
@@ -280,9 +289,10 @@ async function draw(d, size, img) {
     }
     textTop += (head - words) / 2;
   } else {
-    streamBottom = datesY - 48;
+    keyTop = datesY - 56 - keyH;
+    streamBottom = keyTop - 48;
     if (img) {
-      streamTop = streamBottom - 560;
+      streamTop = streamBottom - 440;
       numTop = streamTop - 64 - numH;
       textTop = numTop - 44 - words;
       const ph = Math.round(textTop + 240);
@@ -306,6 +316,7 @@ async function draw(d, size, img) {
   }
 
   stream(g, d.stream, 0, W, streamTop, streamBottom, k, c);
+  key(g, d.stream, M, keyTop, 2, keyRows, k, c);
 
   g.textBaseline = "top";
   g.shadowColor = alpha(c.bg, 0.55);
