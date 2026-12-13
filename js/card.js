@@ -35,19 +35,19 @@ function hoursNumber(h) {
   return [v.toLocaleString(), plural(v, "hour")];
 }
 
-// The period's listening in even slices (about five days each), smoothed: a row per named item, then one for the
-// rest ("Everyone else"), as the rolling chart stacks them
+// The period's listening in even slices, a row per item, smoothed well: the poster wants flowing shapes, not every week
 function slices(plays, names, lo, hi) {
-  const span = hi - lo + 1, n = Math.max(2, Math.min(90, span < 14 ? span : Math.round(span / 5)));
+  const span = hi - lo + 1, n = Math.max(2, Math.min(120, span < 14 ? span : Math.round(span / 3)));
   const t0 = dayToDate(lo).getTime(), t1 = dayToDate(hi + 1).getTime();
-  const rows = [...names, OTHER].map(() => new Float64Array(n)), at = new Map(names.map((nm, i) => [nm, i]));
+  const rows = names.map(() => new Float64Array(n)), at = new Map(names.map((nm, i) => [nm, i]));
   for (const p of plays) {
-    const i = Math.floor(((p.t - t0) / (t1 - t0)) * n);
-    if (i >= 0 && i < n) rows[at.get(p.artist) ?? names.length][i] += p.ms;
+    const r = at.get(p.artist), i = Math.floor(((p.t - t0) / (t1 - t0)) * n);
+    if (r !== undefined && i >= 0 && i < n) rows[r][i] += p.ms;
   }
+  const passes = Math.max(4, Math.round(n / 6));
   return rows.map((row) => {
     let v = [...row];
-    for (let pass = 0; pass < 6; pass++) v = v.map((_, i) => (v[Math.max(0, i - 1)] + v[i] * 2 + v[Math.min(v.length - 1, i + 1)]) / 4);
+    for (let pass = 0; pass < passes; pass++) v = v.map((_, i) => (v[Math.max(0, i - 1)] + v[i] * 2 + v[Math.min(v.length - 1, i + 1)]) / 4);
     return v;
   });
 }
@@ -59,14 +59,14 @@ function subject(name) {
   const label = presetLabel();
   const of = /^\d{4}$/.test(label) ? ` of ${label}` : label === "All time" ? " of all time" : "";
   const dates = `${fmtDay(lo)} – ${fmtDay(hi)}`;
-  // The art: the key's items (the ones shown), the picked one among them, the rest of the listening above
+  // The art: the key's items (the ones shown), the picked one among them
   const hidden = new Set(state.hidden);
   const names = (state.mixArgs?.[0] ?? []).filter((n) => n !== OTHER && !hidden.has(n) && state.colorSlots.has(n));
   if (name !== null && !names.includes(name)) names.push(name);
   const stream = {
     rows: slices(rangePlays(), names, lo, hi),
-    colors: [...names.map((n) => (state.colorSlots.has(n) ? t.series[state.colorSlots.get(n)] : t.accent)), null], // (the poster's gray)
-    labels: [...names.map((n) => keyed.title?.get(n) ?? n), OTHER],
+    colors: names.map((n) => (state.colorSlots.has(n) ? t.series[state.colorSlots.get(n)] : t.accent)),
+    labels: names.map((n) => keyed.title?.get(n) ?? n),
     lit: name === null ? -1 : names.indexOf(name),
   };
   if (name === null) {
@@ -143,8 +143,6 @@ function fit(g, text, maxW, size, min, font) {
   return { size: min, lines };
 }
 
-const pointsOf = (vals, x0, x1, top, bottom) =>
-  vals.map((v, i) => [x0 + (i / (vals.length - 1)) * (x1 - x0), bottom - v * (bottom - top)]);
 // A smooth line through the points, from a new start or carrying on the path
 function trace(g, pts, move) {
   if (move) g.moveTo(...pts[0]);
@@ -155,67 +153,84 @@ function trace(g, pts, move) {
   }
 }
 
-// The art: the site's stream of shares, every band in the key with its line along its top, as the rolling chart draws
-// them. The picked item is lit as a pin is (deeper, outlined, its name bold), the rest dim; a period card lights none.
-// Names sit where their band is thickest, where there's room
+// The art: the key's items as one flowing stream around a middle line, like the logo's bands. The picked item sits at
+// its heart in full colour with a light edge along its top (a pin's outline); the others are their own colours, faint,
+// biggest nearest the middle, a hair of the poster between bands. A period card shows them all in colour. Only the
+// thickest few dim bands carry their names (the picked one's is the title)
 function stream(g, s, x0, x1, top, bottom, k, c) {
-  const n = s.rows[0].length, last = s.rows.length - 1;
+  const n = s.rows[0]?.length ?? 0, m = s.rows.length;
+  if (!m) return;
+  const sum = (r) => r.reduce((a, v) => a + v, 0);
+  // inside-out: the picked one (or the biggest) in the middle, the rest alternating above and below by size
+  const bySize = s.rows.map((_, b) => b).filter((b) => b !== s.lit).sort((a, b) => sum(s.rows[b]) - sum(s.rows[a]));
+  const order = [s.lit >= 0 ? s.lit : bySize.shift()];
+  bySize.forEach((b, i) => (i % 2 ? order.push(b) : order.unshift(b)));
   const tot = Array.from({ length: n }, (_, i) => s.rows.reduce((a, r) => a + r[i], 0));
-  const edges = [new Array(n).fill(0)];
-  for (const r of s.rows) edges.push(edges.at(-1).map((b, i) => b + (tot[i] ? r[i] / tot[i] : 0)));
-  const look = (b) => (s.lit < 0 ? "rest" : b === s.lit ? "lit" : "dim");
-  const FILL = { rest: 0.26, lit: 0.62, dim: c.t.shade.rest ?? 0.1 };
-  const LINE = { rest: 1, lit: 1, dim: c.t.fade.dim }, WIDTH = { rest: 3.5, lit: 6, dim: 2.5 };
-  const band = (b) => {
+  const room = Math.min(bottom - top, (x1 - x0) * 0.7); // (taller than that, the waves turn to spikes)
+  const max = Math.max(...tot) || 1, mid = (top + bottom) / 2, h = room / max;
+  const edges = [tot.map((v) => mid + (v * h) / 2)]; // (from the bottom up)
+  for (const b of order) edges.push(edges.at(-1).map((y, i) => y - s.rows[b][i] * h));
+  const xs = Array.from({ length: n }, (_, i) => x0 + (i / (n - 1)) * (x1 - x0));
+  const pts = (ys) => ys.map((y, i) => [xs[i], y]);
+  const shape = (j) => {
     g.beginPath();
-    trace(g, pointsOf(edges[b + 1], x0, x1, top, bottom), true);
-    trace(g, pointsOf(edges[b], x0, x1, top, bottom).reverse(), false);
+    trace(g, pts(edges[j + 1]), true);
+    trace(g, pts(edges[j]).reverse(), false);
     g.closePath();
   };
-  s.rows.forEach((_, b) => {
-    band(b);
-    if (b === last) { // (everyone else: a haze rising out of the dark, not a box)
-      const haze = g.createLinearGradient(0, bottom, 0, top);
-      haze.addColorStop(0, alpha(s.colors[b], 0.3));
-      haze.addColorStop(1, alpha(s.colors[b], 0));
-      g.fillStyle = haze;
-    } else g.fillStyle = mix(c.bg, s.colors[b], FILL[look(b)]);
+  const mid0 = order.indexOf(s.lit >= 0 ? s.lit : order[Math.floor(order.length / 2)]);
+  order.forEach((b, j) => {
+    shape(j);
+    g.fillStyle = s.lit < 0 ? alpha(s.colors[b], 0.8) : b === s.lit ? s.colors[b] : alpha(s.colors[b], 0.13);
     g.fill();
   });
-  const line = (b, e) => {
+  const line = (j, color, width) => {
     g.beginPath();
-    trace(g, pointsOf(edges[e], x0, x1, top, bottom), true);
-    g.strokeStyle = alpha(s.colors[b], LINE[look(b)]);
-    g.lineWidth = WIDTH[look(b)] * k;
+    trace(g, pts(edges[j]), true);
+    g.strokeStyle = color;
+    g.lineWidth = width * k;
     g.lineCap = g.lineJoin = "round";
     g.stroke();
   };
-  for (let b = 0; b < last; b++) if (b !== s.lit) line(b, b + 1);
-  if (s.lit >= 0) { line(s.lit, s.lit + 1); if (s.lit > 0) line(s.lit, s.lit); }
+  if (s.lit < 0) for (let j = 1; j < order.length; j++) line(j, c.bg, 3); // (a hair of the poster between bands)
+  else {
+    // each faint band's line along its outer edge, as the chart draws a band at rest; the picked one outlined
+    order.forEach((b, j) => { if (b !== s.lit) line(j < mid0 ? j : j + 1, alpha(s.colors[b], 0.6), 2.5); });
+    const light = mix(s.colors[s.lit], "#ffffff", 0.45);
+    line(mid0, light, 3);
+    line(mid0 + 1, light, 3);
+  }
 
-  // The names: the lit one first (it always gets one), then the thickest bands
-  const placed = [], h = bottom - top, edge = Math.round(n * 0.08);
-  const order = s.rows.map((_, b) => b).sort((a, b) => (a === s.lit ? -1 : b === s.lit ? 1 : 0));
+  // a few names, where their band is thickest and there's room
+  const placed = [], edge = Math.round(n * 0.1), size = Math.round(27 * k);
   g.textBaseline = "middle";
-  for (const b of order) {
+  g.font = `500 ${size}px ${c.sans}`;
+  let named = 0;
+  for (const b of [...order].sort((a, b) => sum(s.rows[b]) - sum(s.rows[a]))) {
+    if (b === s.lit || named >= (s.lit < 0 ? 6 : 4)) continue;
+    const j = order.indexOf(b);
     let best = -1, thick = 0;
     for (let i = edge; i < n - edge; i++) {
-      const th = (edges[b + 1][i] - edges[b][i]) * h;
+      const th = edges[j][i] - edges[j + 1][i];
       if (th > thick) { thick = th; best = i; }
     }
-    const lit = b === s.lit, size = Math.round((lit ? 38 : 27) * k);
-    if (best < 0 || (!lit && thick < size * 1.5)) continue;
-    g.font = `${lit ? 700 : 500} ${size}px ${c.sans}`;
+    if (best < 0 || thick < size * 1.7) continue;
     let text = s.labels[b];
-    while (text.length > 2 && g.measureText(text).width > 440 * k) text = text.slice(0, -2) + "…";
-    const w = g.measureText(text).width, cx = x0 + (best / (n - 1)) * (x1 - x0);
-    const x = Math.min(Math.max(cx - w / 2, x0 + 40 * k), x1 - 40 * k - w);
-    let y = bottom - ((edges[b + 1][best] + edges[b][best]) / 2) * h;
-    if (lit && thick < size * 1.4) y = bottom - edges[b + 1][best] * h - size * 0.9; // (a thin band: its name rides above it)
-    const box = [x - 10, y - size * 0.7, x + w + 10, y + size * 0.7];
+    while (text.length > 2 && g.measureText(text).width > 380 * k) text = text.slice(0, -2) + "…";
+    const w = g.measureText(text).width;
+    const x = Math.min(Math.max(xs[best] - w / 2, x0 + 48 * k), x1 - 48 * k - w);
+    const y = (edges[j][best] + edges[j + 1][best]) / 2;
+    const i0 = Math.floor(((x - x0) / (x1 - x0)) * (n - 1)), i1 = Math.ceil(((x + w - x0) / (x1 - x0)) * (n - 1));
+    let fits = true;
+    for (let i = Math.max(0, i0); i <= Math.min(n - 1, i1); i++) {
+      if (edges[j][i] < y + size * 0.6 || edges[j + 1][i] > y - size * 0.6) { fits = false; break; }
+    }
+    if (!fits) continue;
+    const box = [x - 16, y - size, x + w + 16, y + size];
     if (placed.some((p) => box[0] < p[2] && p[0] < box[2] && box[1] < p[3] && p[1] < box[3])) continue;
     placed.push(box);
-    g.fillStyle = lit || s.lit < 0 ? c.ink : alpha(c.ink, b === last ? 0.38 : 0.55);
+    named++;
+    g.fillStyle = s.lit < 0 ? alpha(c.bg, 0.8) : alpha(c.ink, 0.62);
     g.fillText(text, x, y);
   }
 }
@@ -233,7 +248,6 @@ async function draw(d, size, img) {
   const g = out.getContext("2d");
   const root = getComputedStyle(document.documentElement), css = (v) => root.getPropertyValue(v).trim();
   const t = tokens();
-  d.stream.colors[d.stream.colors.length - 1] ??= css("--poster-other");
   const c = { t, bg: css("--poster-bg"), ink: css("--poster-ink"), ink2: css("--poster-ink-2"), sans: t.font, mono: css("--mono") };
   const tight = (px) => { if ("letterSpacing" in g) g.letterSpacing = `${px}px`; };
   g.fillStyle = c.bg;
@@ -297,7 +311,7 @@ async function draw(d, size, img) {
   g.shadowColor = alpha(c.bg, 0.55);
   g.shadowBlur = img && !sq ? 28 : 0;
   let y = textTop;
-  g.fillStyle = c.ink2;
+  g.fillStyle = d.stream.lit >= 0 ? mix(d.stream.colors[d.stream.lit], "#ffffff", 0.3) : c.ink2; // (ties the name to its band)
   g.font = `600 ${Math.round(30 * k)}px ${c.sans}`;
   tight(4 * k);
   g.fillText(d.eyebrow.toUpperCase(), textX, y);

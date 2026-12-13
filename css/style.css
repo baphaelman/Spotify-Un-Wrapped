@@ -931,7 +931,7 @@ dialog {
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 /* Share cards (js/card.js). The poster is always dark, like a printed thing, in either theme */
-:root { --poster-bg: #0d1013; --poster-ink: #f1f2f1; --poster-ink-2: #a9b0b5; --poster-other: #4b5258; }
+:root { --poster-bg: #0d1013; --poster-ink: #f1f2f1; --poster-ink-2: #a9b0b5; }
 /* Tall enough for the whole poster: the sheet never scrolls on a computer; on a phone the controls go under it */
 .card-dialog { --stage-h: min(720px, calc(100dvh - 120px)); width: min(820px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: hidden; }
 @media (max-width: 640px) { .card-dialog { --stage-h: calc(100dvh - 360px); overflow: auto; } }
@@ -1175,6 +1175,7 @@ dialog pre {
 .help { display: contents; }
 :is(#controls-button, #card-button) { display: grid; place-items: center; padding: 6px 9px; color: var(--text-secondary); }
 :is(#controls-button, #card-button)[hidden] { display: none; }
+#card-button { margin-right: 6px; }
 /* The standing invitation to share: big and green until the summary is in the pool */
 .share-cta { padding: 9px 18px; border: 0; border-radius: 8px; background: #1a9c4a; color: #fff; font-size: 14px; font-weight: 600; transition: background var(--motion-fade) var(--ease-out); }
 .share-cta[hidden] { display: none; }
