@@ -18,6 +18,8 @@ Deploy them yourself with the Supabase CLI; don't hand the owner a file to paste
 ## Community pool
 
 - **Supabase project `qvsoxqeuvpnryitechsf`.** The publishable key in `js/config.js` is meant to be public.
+- **Kept awake** by `.github/workflows/keepalive.yml`, one tiny read twice a week: free projects pause after 7 days
+  idle. Runs only from `main` on GitHub; run it by hand from the Actions tab.
 - **The browser can only call these functions:** `submit_summary`, `delete_summary`, `is_shared`, `community_stats`
   and `artist_ranks`, plus the feedback ones (`submit_feedback`, `my_replies`, `dismiss_reply`, and `list_feedback`,
   `set_feedback_done`, `delete_feedback`, `reply_feedback`, which need the owner's admin key). RLS is on with no
