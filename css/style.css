@@ -208,13 +208,13 @@ button.ghost:hover { background: var(--border); }
 .year-menu [aria-selected="true"]::before { content: "✓"; }
 .year-menu [role="option"]:hover, .year-menu [role="option"]:focus-visible { background: var(--border); outline: none; }
 
-/* Landing: the Time Machine (landing.js) on its field of dots (field.js), then "Now see yours": the steps and the
+/* Landing: the Time Machine (landing.js) over its strings (strings.js), then "Now see yours": the steps and the
    drop zone */
 .landing { position: relative; max-width: 1040px; margin: 0 auto; padding: 6vh 0 2vh; }
-/* The field sits behind the whole window, fading out toward its edges */
-.tm-field { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none;
-  -webkit-mask-image: radial-gradient(ellipse 75% 80% at 50% 40%, #000 25%, transparent 85%);
-  mask-image: radial-gradient(ellipse 75% 80% at 50% 40%, #000 25%, transparent 85%); }
+/* The strings run behind the whole window, fading out toward its sides */
+.tm-strings { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
 .tm-eyebrow { display: flex; justify-content: space-between; gap: 16px; margin: 0; font: 12px/1.4 var(--mono); color: var(--text-muted); }
 .tm-eyebrow span:first-child { letter-spacing: 0.16em; text-transform: uppercase; }
 .tm-title { margin: 20px 0 0; font-size: clamp(36px, 9vw, 92px); line-height: 0.98; letter-spacing: -0.045em; font-weight: 650; }
@@ -250,11 +250,9 @@ button.ghost:hover { background: var(--border); }
 
 .yours { margin-top: 112px; }
 .yours-head { font-size: clamp(28px, 4.2vw, 42px); letter-spacing: -0.035em; font-weight: 650; }
-.steps { margin: 24px 0 16px; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.steps li { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; counter-increment: step; }
-.steps li::before { content: "0" counter(step); font: 12px/1 var(--mono); color: var(--text-muted); margin-bottom: 10px; }
-.steps b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-.steps span { font-size: 14px; color: var(--text-secondary); }
+.steps { margin: 20px 0 28px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; }
+.steps li { display: flex; gap: 14px; align-items: baseline; font-size: 17px; color: var(--text-secondary); counter-increment: step; }
+.steps li::before { content: counter(step); flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-size: 14px; font-weight: 600; transform: translateY(-2px); }
 .steps em { color: var(--text-primary); font-style: normal; }
 
 .dropzone {
@@ -287,8 +285,7 @@ button.ghost:hover { background: var(--border); }
   .tm-years span:nth-child(even) { visibility: hidden; }
   .tm-bars i, .tm-pick i { border-inline-width: 0.5px; }
   .yours { margin-top: 72px; }
-  .steps { grid-template-columns: 1fr; }
-  .steps li::before { margin-bottom: 4px; }
+  .steps li { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .tm-pick, .tm-pick i, .tm-bars i { transition: none; } }
 
@@ -1562,7 +1559,7 @@ dialog textarea:focus-visible, dialog input:focus-visible { outline: 2px solid v
 @keyframes settle { from { opacity: 0; transform: translateY(16px) scale(0.985); } }
 
 .landing > * { animation: rise var(--motion-enter) var(--ease-out) backwards; }
-.landing > .tm-field { animation: fade var(--motion-morph) var(--ease-out) backwards; }
+.landing > .tm-strings { animation: fade var(--motion-morph) var(--ease-out) backwards; }
 .landing > :nth-child(3) { animation-delay: 0.08s; }
 .landing > :nth-child(n+4) { animation-delay: 0.14s; }
 
