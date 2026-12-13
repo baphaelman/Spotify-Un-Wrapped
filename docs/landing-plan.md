@@ -7,12 +7,14 @@ This plan turns it into the site's first screen.
 ## What the visitor sees, top to bottom
 
 1. **The Time Machine.** The headline, the month strip you can drag, and a readout under it (hours that month, the
-   top artist, that artist's hours). The copy says plainly that this is a sample: e.g. "One listener, month by
-   month. Where were they in September 2021?"
+   top artist, that artist's hours). The headline is the site author speaking about their own history (which is
+   what the sample is): "Who was I in September 2021?"
 2. **"Now see yours"**, three short steps, always visible (today they're folded away under "How do I get my data?"):
    request the export on Spotify, wait for the email (it can take a few days), drop the zip here. The drop zone
    sits right under step 3.
 3. **"Not yet? Explore this whole history"**, which replaces "Try it with sample data" and opens the sample.
+
+The community pool checkbox and its note leave this screen for the Community tab.
 
 ## How it behaves
 
@@ -22,6 +24,7 @@ This plan turns it into the site's first screen.
 - **It follows the site's look:** the palette and the light/dark theme, using the same colors as the charts.
 - **"Explore this month" opens the sample on that month right on the page,** without a reload, landing on
   "Inside your top…". The link the prototype uses for this already works on the live site.
+- **The sample starts downloading while the visitor drags,** so "Explore this month" opens without a wait.
 - **It loads instantly.** The months are saved in advance as a small file (a few KB) made from the sample, so the
   first screen doesn't wait for the full sample history.
 - **No artist pictures in the strip.** Dragging through 90 months would fetch dozens of pictures from Spotify per
@@ -46,12 +49,8 @@ since the page itself is where you drop your files.
 
 One session should be enough. Use Opus, since most of the work is motion and feel.
 
-## Decisions for the owner
+## Decided (2026-12-13)
 
-- **Community checkbox:** keep the "add my summary to the community pool" checkbox on the landing page, or move it to
-  the Community tab (the second item in `TODO.md`)? Recommended: move it, so the landing page is only the Time
-  Machine and the drop zone.
-- **Theme:** follow light/dark like the rest of the site (recommended), or keep the Time Machine always dark as in
-  the prototype?
-- **Headline:** keep "Where were you in …?" (more personal, but it's someone else's data), or "Where were they in …?"
-  (more accurate)?
+- The community checkbox moves to the Community tab.
+- The Time Machine follows the site's palette and light/dark theme.
+- Headline: "Who was *I* in …?"
