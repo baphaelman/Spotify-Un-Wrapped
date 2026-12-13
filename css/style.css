@@ -931,11 +931,13 @@ dialog {
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 /* Share cards (js/card.js). The poster is always dark, like a printed thing, in either theme */
-:root { --poster-bg: #0d1013; --poster-ink: #f1f2f1; --poster-ink-2: #a9b0b5; }
-.card-dialog { width: min(760px, calc(100vw - 32px)); max-height: 92vh; }
+:root { --poster-bg: #0d1013; --poster-ink: #f1f2f1; --poster-ink-2: #a9b0b5; --poster-other: #4b5258; }
+/* Tall enough for the whole poster: the sheet never scrolls on a computer; on a phone the controls go under it */
+.card-dialog { --stage-h: min(720px, calc(100dvh - 120px)); width: min(820px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: hidden; }
+@media (max-width: 640px) { .card-dialog { --stage-h: calc(100dvh - 360px); overflow: auto; } }
 .card-body { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 12px; }
-.card-stage { flex: 0 1 auto; display: grid; place-items: center; width: min(320px, 100%); height: min(569px, 62vh); margin: 0 auto; }
-#card-canvas { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3); transition: opacity var(--motion-grow) var(--ease-out); }
+.card-stage { flex: 0 1 auto; display: grid; place-items: center; width: min(calc(var(--stage-h) * 9 / 16), 100%); height: var(--stage-h); margin: 0 auto; }
+#card-canvas { display: block; max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3); transition: opacity var(--motion-grow) var(--ease-out); }
 #card-canvas.swapping { opacity: 0; }
 .card-side { flex: 1 1 240px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .card-about { display: flex; flex-wrap: wrap; gap: 6px; }
