@@ -4,7 +4,7 @@
 
 Spotify Wrapped is interesting but shallow. Turns out if you have Premium, you can access all the data they use to make your Wrapped, for free. **(Un)Wrapped** then creates beautiful visualizations and charts, inviting you to interact with your listening habits with more depth than a yearly slideshow.
 
-**Try it:** https://baphaelman.github.io/Spotify-Un-Wrapped/ (no export yet? click *Try it with sample data*)
+**Try it:** https://baphaelman.github.io/Spotify-Un-Wrapped/ (no export yet? the first page is a time machine through my own listening: drag through the months to see who I was listening to, then open any month, or click *Explore this whole history*)
 
 ![The page with the sample data: the period bar, and the gallery of graphs under it](docs/images/dashboard.png)
 
@@ -14,6 +14,8 @@ Spotify Wrapped is interesting but shallow. Turns out if you have Premium, you c
 2. Open the site and drop in `my_spotify_data.zip`, its unzipped folder, or the `Streaming_History_Audio_*.json` files. The older *Account data* export (`StreamingHistory_music_*.json`, last year only) works too
 
 It's all about music: podcasts and audiobooks aren't in the graphs, but the page tells you how many hours of them your files had.
+
+The first page opens on my own history, one bar per month: drag through it to see how much I listened and who I played most, and *Explore this month* opens the whole page on that month. Sharing an anonymous summary with the community is offered later, on the Community tab, once your files are in.
 
 ![The landing page](docs/images/landing.png)
 

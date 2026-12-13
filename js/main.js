@@ -279,10 +279,10 @@ function renderShareState(text) {
 }
 
 // The Community tab's invitation to join the pool: before any files, a word on where to start; with files read and
-// not shared, the button. Not for the sample, for a shared summary, or while the page checks
+// not shared, the button. Not for the sample, a shared summary, or while the pool can't say (checking, or out of reach)
 function syncJoin(text) {
   const mine = !!state.raw && !state.sample;
-  $("community-join").hidden = state.sample || state.shared === true || (mine && (state.oldKey || state.shared == null) && !text);
+  $("community-join").hidden = state.sample || (mine && (state.oldKey || state.shared !== false));
   $("community-join-later").hidden = mine;
   $("community-join-row").hidden = !mine;
   $("community-share").disabled = text === "Sharing…";

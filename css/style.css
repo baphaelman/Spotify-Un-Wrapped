@@ -851,6 +851,7 @@ button.ghost:hover { background: var(--border); }
 .community-join .form-row { justify-content: flex-start; gap: 8px; margin-top: 16px; }
 .community-join #community-join-later { margin-top: 12px; }
 #community-ask:not([hidden]) ~ .community-join { display: none; }
+.community-join .form-row[hidden], .community-leave[hidden] { display: none; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 dialog {
