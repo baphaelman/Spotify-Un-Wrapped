@@ -122,10 +122,10 @@
   </header>
 
   <main>
-    <!-- Landing: the Time Machine (landing.js) over the author's sample history, then how to get your own data and
-         the drop zone -->
+    <!-- Landing: the Time Machine (landing.js) over the author's sample history, on a field of dots that ripple from
+         the pointer (field.js); then how to get your own data, and the drop zone -->
     <section id="landing" class="landing">
-      <div id="time-machine" class="card tm">
+      <div id="time-machine" class="tm">
         <p class="tm-eyebrow"><span>Sample history</span><span id="tm-span"></span></p>
         <h1 class="tm-title">Who was <em>I</em> in<br><span id="tm-when"></span>?</h1>
         <p class="tm-lede">Drag through my listening, month by month.</p>
@@ -137,33 +137,38 @@
         </div>
         <div class="tm-years" aria-hidden="true"></div>
         <div class="tm-readout">
-          <div class="tm-facts">
-            <span class="tm-small"><span id="tm-hours"></span> hours that month</span>
+          <div class="tm-stat">
+            <b id="tm-hours" class="tm-num"></b>
+            <span class="tm-small">hours that month</span>
+          </div>
+          <div class="tm-stat tm-stat-artist">
             <strong id="tm-artist" class="tm-artist"></strong>
-            <span class="tm-small">Most played · <span id="tm-artist-hours"></span> hours</span>
+            <span class="tm-small">most played · <span id="tm-artist-hours"></span> hours</span>
           </div>
           <button id="tm-explore" class="primary tm-explore" type="button">Explore this month →</button>
         </div>
       </div>
 
-      <h2 class="landing-head">Now see yours</h2>
-      <ol class="steps">
-        <li><span>Ask Spotify for your data: in <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">Privacy settings</a>, check <em>Extended streaming history</em> and click <em>Request data</em>.</span></li>
-        <li><span>Wait for the email. It can take a few days.</span></li>
-        <li><span>Drop the zip below.</span></li>
-      </ol>
-      <label id="dropzone" class="dropzone" for="file-input">
-        <input id="file-input" type="file" multiple accept=".json,.zip">
-        <strong>Drop your Spotify data here</strong>
-        <span>The <code>my_spotify_data.zip</code> file, its folder, or the <code>Streaming_History_Audio_*.json</code> files</span>
-        <span class="muted small">Your files are read in your browser and never uploaded. Album covers are looked up on Spotify by track ID, which sends none of your listening history. They're remembered on this device until you click “Forget my data”.</span>
-      </label>
-      <p id="status" class="status" role="status"></p>
-      <!-- How far reading the files has got (main.js setStatus) -->
-      <div id="load-bar" class="load-bar" hidden><i></i></div>
+      <div class="yours">
+        <h2 class="yours-head">Now see yours</h2>
+        <ol class="steps">
+          <li><b>Ask Spotify</b><span>In <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">Privacy settings</a>, check <em>Extended streaming history</em> and click <em>Request data</em>.</span></li>
+          <li><b>Wait for the email</b><span>It can take a few days.</span></li>
+          <li><b>Drop the zip below</b><span>It's read right here, in your browser.</span></li>
+        </ol>
+        <label id="dropzone" class="dropzone" for="file-input">
+          <input id="file-input" type="file" multiple accept=".json,.zip">
+          <strong>Drop your Spotify data here</strong>
+          <span>The <code>my_spotify_data.zip</code> file, its folder, or the <code>Streaming_History_Audio_*.json</code> files</span>
+          <span class="muted small">Your files are read in your browser and never uploaded. Album covers are looked up on Spotify by track ID, which sends none of your listening history. They're remembered on this device until you click “Forget my data”.</span>
+        </label>
+        <p id="status" class="status" role="status"></p>
+        <!-- How far reading the files has got (main.js setStatus) -->
+        <div id="load-bar" class="load-bar" hidden><i></i></div>
+      </div>
       <p class="sample-row">
-        <span class="muted small">Not yet?</span>
-        <button id="sample-open" class="ghost" type="button">Explore this whole history</button>
+        <span class="muted">Not yet?</span>
+        <button id="sample-open" class="ghost" type="button">Explore this whole history →</button>
       </p>
     </section>
 

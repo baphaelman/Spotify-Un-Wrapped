@@ -2,8 +2,10 @@
 // dev/make_months.py), dragged or keyed through to see that month's hours and top artist. The picked month is one bar
 // that glides from month to month (CSS, on the chase tier: each move cut short by the next), the hours count to the new
 // month's and the artist's name crossfades. "Explore this month" opens the sample on that month, on "Inside your top…".
-// The sample starts downloading as soon as the visitor touches the strip, so it opens without a wait.
+// The sample starts downloading as soon as the visitor touches the strip, so it opens without a wait. Behind it all,
+// field.js's dots ripple from the pointer, and from each month picked, louder for a month with more listening.
 import { MONTHS } from "./months.js";
+import { startField, pulse } from "./field.js";
 import { CHASE_MS, EASE_OUT, dur, tweenNumber } from "./motion.js";
 import { prefetchSample } from "./sample.js";
 
@@ -16,6 +18,17 @@ const hours = (h) => Math.round(h).toLocaleString();
 
 let at = -1;
 let shownName = null;
+let lastPulse = 0;
+
+// A ring from the top of month i's bar, as loud as its hours (a fast drag sends one every PULSE_GAP_MS)
+const PULSE_GAP_MS = 120;
+function pulseFrom(i) {
+  const now = performance.now();
+  if (now - lastPulse < PULSE_GAP_MS) return;
+  lastPulse = now;
+  const r = $("tm-strip").getBoundingClientRect(), h = MONTHS[i][1] / MAX;
+  pulse(r.left + ((i + 0.5) * r.width) / N, r.bottom - h * r.height, 0.2 + 0.5 * h);
+}
 
 // The artist's name: the new one fades in over the old, which fades out from wherever it had got to
 function setArtist(name) {
@@ -57,6 +70,7 @@ function pick(i) {
   tweenNumber($("tm-hours"), h, { ms, format: hours });
   tweenNumber($("tm-artist-hours"), ah, { ms, format: hours });
   setArtist(artist);
+  if (!first) pulseFrom(i);
 }
 
 export function setupLanding({ explore }) {
@@ -79,6 +93,9 @@ export function setupLanding({ explore }) {
     return [s];
   }));
   pick(START);
+  startField($("landing"));
+  // (as the page rises in, the picked month sounds once)
+  setTimeout(() => pulseFrom(at), 450);
 
   // The page's own pointer: a press picks the month under it, and a sideways drag carries on picking
   const at_ = (e) => {
