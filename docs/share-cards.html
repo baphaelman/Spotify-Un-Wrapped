@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Share card options</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* A study for the share cards: three directions, mocked with made-up names and numbers. Not part of the site. */
+:root {
+  --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f0efec; --ink: #0b0b0b; --ink-2: #52514e; --border: #dddcd6;
+  --s1: #4a7fc1; --s2: #d9773f; --s3: #2f9e6b; --s4: #c9a227; --s5: #d0598f; --other: #4b5258;
+  --poster: #0d1013; --poster-ink: #f1f2f1; --poster-ink-2: #a9b0b5;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #0a0c0e; --surface: #101316; --surface-2: #161a1e; --ink: #eceeed; --ink-2: #a3a9ad; --border: #2a3036;
+} }
+:root[data-theme="dark"] { --page: #0a0c0e; --surface: #101316; --surface-2: #161a1e; --ink: #eceeed; --ink-2: #a3a9ad; --border: #2a3036; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: 30px; letter-spacing: -0.03em; margin: 0 0 6px; }
+.lede { color: var(--ink-2); max-width: 680px; margin: 0 0 28px; }
+section.opt { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin: 0 0 24px; }
+.opt h2 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+.opt h2 span { color: var(--ink-2); font-weight: 500; }
+.pitch { color: var(--ink-2); margin: 4px 0 20px; max-width: 720px; }
+.cards { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
+.cap { font: 12px var(--mono); color: var(--ink-2); margin-top: 8px; text-align: center; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 24px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 14px; }
+.facts b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); font-weight: 600; margin-bottom: 2px; }
+.pick { background: var(--surface-2); border-radius: 14px; padding: 18px 22px; }
+.pick h2 { margin: 0 0 6px; font-size: 18px; }
+
+/* ---- the poster itself (fixed dark look, like a printed thing) ---- */
+.poster { position: relative; overflow: hidden; background: var(--poster); color: var(--poster-ink); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.25); flex: none; font-family: Inter, sans-serif; }
+.story { width: 270px; height: 480px; }
+.square { width: 340px; height: 340px; }
+.square.sm { width: 240px; height: 240px; }
+.photo { position: absolute; inset: 0 0 auto 0; }
+/* stand-ins for an artist photo / album cover */
+.ph-a { background: radial-gradient(60% 50% at 55% 38%, #f2c59a 0 18%, transparent 19%), radial-gradient(70% 60% at 55% 80%, #3c5f8f 0 40%, transparent 41%), linear-gradient(160deg, #6f8fb8, #233a5a); }
+.ph-b { background: conic-gradient(from 30deg at 50% 50%, #e7a25a, #c4463d, #5a2a4a, #e7a25a); }
+.ph-b::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #0d1013 0 9%, transparent 9.5%); }
+.ph-label { position: absolute; top: 8px; right: 10px; font: 9px var(--mono); color: rgba(255,255,255,.7); letter-spacing: .05em; }
+.fade { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 35%, var(--poster) 66%); }
+.eyebrow { font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--poster-ink-2); }
+.name { font-weight: 800; letter-spacing: -0.045em; line-height: .95; }
+.big { font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
+.unit { font-weight: 500; letter-spacing: -0.01em; color: var(--poster-ink-2); }
+.dates { font: 10px var(--mono); color: var(--poster-ink-2); }
+.foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 10px 14px; font-size: 9.5px; font-weight: 600; color: var(--poster-ink-2); }
+.foot img { width: 14px; height: 14px; }
+svg.art { display: block; }
+
+/* A: photo poster */
+.A .body { position: absolute; left: 18px; right: 18px; bottom: 34px; }
+.A .name { font-size: 34px; margin: 6px 0 14px; }
+.A .big { font-size: 56px; }
+.A .unit { font-size: 16px; }
+.A .ribbon { margin: 12px 0 6px; }
+.A .list { margin: 10px 0 12px; font-size: 12px; line-height: 1.55; }
+.A .list i { font-style: normal; display: inline-block; width: 16px; color: var(--poster-ink-2); font-family: var(--mono); font-size: 10px; }
+.A .list u { text-decoration: none; display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+
+/* B: shape poster */
+.B .top { position: absolute; left: 20px; right: 20px; top: 18px; display: flex; justify-content: space-between; gap: 10px; }
+.B .name { font-size: 26px; margin-top: 4px; }
+.B .num { text-align: right; }
+.B .big { font-size: 44px; }
+.B .unit { font-size: 12px; display: block; }
+.B svg.art { position: absolute; left: 0; right: 0; bottom: 30px; }
+.B .ends { position: absolute; left: 20px; right: 20px; bottom: 34px; display: flex; justify-content: space-between; }
+.square.sm.B .name { font-size: 18px; } .square.sm.B .big { font-size: 30px; }
+
+/* C: card maker sheet */
+.sheet { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; background: var(--surface-2); border-radius: 12px; padding: 18px; }
+.ctrls { flex: 1 1 240px; display: grid; gap: 14px; font-size: 14px; }
+.ctrls label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; font-weight: 600; }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: none; color: var(--ink); padding: 5px 11px; border-radius: 7px; cursor: pointer; transition: background 200ms ease-out; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { font: inherit; font-size: 14px; font-weight: 600; border-radius: 9px; padding: 8px 14px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+.btn.primary { background: var(--s1); border-color: var(--s1); color: #fff; }
+#maker-stage { transition: width 250ms ease-out, height 250ms ease-out; }
+
+/* entry points */
+.entries { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; }
+.entry { background: var(--surface-2); border-radius: 10px; padding: 12px; font-size: 13px; min-width: 210px; }
+.entry .t { font: 11px var(--mono); color: var(--ink-2); margin-bottom: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px 3px 3px; font-size: 13px; }
+.chip i { width: 20px; height: 20px; border-radius: 50%; display: inline-block; }
+.menu { margin-top: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 4px; width: 180px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.menu div { padding: 5px 9px; border-radius: 6px; }
+.menu div.new { background: color-mix(in srgb, var(--s1) 16%, transparent); font-weight: 600; }
+.bar { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 6px 8px; }
+.bar .p { font: 12px var(--mono); color: var(--ink-2); }
+.bar .mk { margin-left: auto; font-weight: 600; font-size: 12px; border: 1px solid var(--s1); color: var(--s1); border-radius: 7px; padding: 3px 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Share cards: three directions</h1>
+  <p class="lede">Each turns an artist, a song or a whole period into one picture to post. Names and numbers below are made up,
+    and the coloured blobs stand in for the real artist photo or album cover. The existing "Download image" of a graph stays as it is.</p>
+
+  <!-- ===== A ===== -->
+  <section class="opt">
+    <h2>A · Photo poster <span>(story, 9:16)</span></h2>
+    <p class="pitch">The picture leads, like a gig poster: artist photo (or album cover for a song) filling the top, the name, one big number,
+      the dates, and a thin line of how your listening rose and fell. Made for Instagram/TikTok stories.</p>
+    <div class="cards">
+      <div><div class="poster story A" id="a-artist"></div><div class="cap">artist · hours</div></div>
+      <div><div class="poster story A" id="a-song"></div><div class="cap">song · plays</div></div>
+      <div><div class="poster story A" id="a-period"></div><div class="cap">period · total hours</div></div>
+    </div>
+    <div class="entries">
+      <div class="entry"><div class="t">started from: an artist in the key</div>
+        <span class="chip"><i style="background:var(--s1)"></i>Nadia Vell</span>
+        <div class="menu"><div>Pin</div><div>Hide</div><div class="new">Make a card</div></div></div>
+      <div class="entry"><div class="t">and the graph's share menu</div>
+        <div class="menu" style="margin:0"><div>Download image</div><div class="new">Make a card…</div><div>Copy link</div></div></div>
+    </div>
+    <div class="facts">
+      <div><b>Pictures</b>Uses the picture the page already shows in the key, so no extra Spotify calls. No picture → falls back to the colour band.</div>
+      <div><b>Saving</b>Phone: "Share…" opens the system sheet (Stories, Messages, Photos). Computer: Download + Copy image.</div>
+      <div><b>Good</b>Most "postable"; looks like the music, not like a chart.</div>
+      <div><b>Weaker</b>Depends on a good picture; a period card needs a top-5 list to say much.</div>
+    </div>
+  </section>
+
+  <!-- ===== B ===== -->
+  <section class="opt">
+    <h2>B · Shape poster <span>(square, 1:1)</span></h2>
+    <p class="pitch">Your listening is the art: the artist's curve over the period, drawn big in their colour (the same bands as the main
+      chart and the logo). No photos at all. A period card stacks your top five as bands.</p>
+    <div class="cards">
+      <div><div class="poster square B" id="b-artist"></div><div class="cap">artist · rank</div></div>
+      <div><div class="poster square sm B" id="b-song"></div><div class="cap">song · plays</div></div>
+      <div><div class="poster square sm B" id="b-period"></div><div class="cap">period · total hours</div></div>
+    </div>
+    <div class="entries">
+      <div class="entry"><div class="t">started from: the graph's share menu</div>
+        <div class="menu" style="margin:0"><div>Download image</div><div class="new">Make a poster of Nadia Vell</div><div>Copy link</div></div></div>
+    </div>
+    <div class="facts">
+      <div><b>Pictures</b>None: zero Spotify calls, nothing can come out blank.</div>
+      <div><b>Saving</b>Same as A. Square posts fit a feed, a chat or X without cropping.</div>
+      <div><b>Good</b>Unmistakably this site; every card is unique to the person's listening.</div>
+      <div><b>Weaker</b>Less instantly recognisable who the artist is without their face.</div>
+    </div>
+  </section>
+
+  <!-- ===== C ===== -->
+  <section class="opt">
+    <h2>C · Card maker <span>(A and B together, you choose)</span></h2>
+    <p class="pitch">One "Make a card" button in the period bar opens a small sheet with a live preview. It starts on whatever's pinned
+      (or the whole period if nothing is), and lets you switch size, the number shown, and photo vs shape. Try the switches:</p>
+    <div class="sheet">
+      <div id="maker-stage"></div>
+      <div class="ctrls">
+        <div><label>About</label><div class="seg" data-k="about"><button aria-pressed="true" data-v="artist">Nadia Vell</button><button data-v="song">Paper Lanterns</button><button data-v="period">The whole period</button></div></div>
+        <div><label>Size</label><div class="seg" data-k="size"><button aria-pressed="true" data-v="story">Story</button><button data-v="square">Square</button></div></div>
+        <div><label>Look</label><div class="seg" data-k="look"><button aria-pressed="true" data-v="photo">Photo</button><button data-v="shape">Shape</button></div></div>
+        <div><label>Number</label><div class="seg" data-k="num" id="num-seg"></div></div>
+        <div class="btns"><button class="btn primary">Share…</button><button class="btn">Download</button><button class="btn">Copy image</button></div>
+      </div>
+    </div>
+    <div class="entries">
+      <div class="entry" style="flex:1"><div class="t">started from: the period bar</div>
+        <div class="bar"><span class="chip"><i style="background:var(--s1)"></i>Nadia Vell 📌</span><span class="p">Jan 1 – Dec 13, 2026</span><span class="mk">Make a card</span></div></div>
+    </div>
+    <div class="facts">
+      <div><b>Pictures</b>As A: only the one already on screen.</div>
+      <div><b>Good</b>Covers every case; the person picks what looks best.</div>
+      <div><b>Weaker</b>The most to build (a new sheet with its own motion), and more choices to make before posting.</div>
+    </div>
+  </section>
+
+  <div class="pick">
+    <h2>My suggestion</h2>
+    A's photo poster as the default, with B's shape taking over whenever there's no picture, started from both the artist key and the share menu.
+    Then add C's size and number switches later if people want them.
+  </div>
+</div>
+
+<script>
+// Made-up data. A smooth weekly curve per item, drawn as an SVG area.
+function wave(seed, n = 52) {
+  let s = seed, out = [];
+  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  let v = 0.3 + r() * 0.3;
+  for (let i = 0; i < n; i++) { v += (r() - 0.5) * 0.28; v = Math.max(0.05, Math.min(1, v)); out.push(v); }
+  return out.map((_, i) => { let a = 0, c = 0; for (let k = -3; k <= 3; k++) { const j = i + k; if (j >= 0 && j < n) { a += out[j]; c++; } } return a / c; });
+}
+function path(vals, w, h, base = null) {
+  const pts = vals.map((v, i) => [i / (vals.length - 1) * w, h - v * h]);
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], mx = (x0 + x1) / 2; d += ` C${mx},${y0} ${mx},${y1} ${x1},${y1}`; }
+  if (!base) return d;
+  const b = base.map((v, i) => [i / (base.length - 1) * w, h - v * h]).reverse();
+  d += ` L${b[0][0]},${b[0][1]}`;
+  for (let i = 1; i < b.length; i++) { const [x0, y0] = b[i - 1], [x1, y1] = b[i], mx = (x0 + x1) / 2; d += ` C${mx},${y0} ${mx},${y1} ${x1},${y1}`; }
+  return d + " Z";
+}
+const area = (vals, w, h, col, op = 0.45) => `<svg class="art" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${path(vals, w, h)} L${w},${h} L0,${h} Z" fill="${col}" fill-opacity="${op}"/><path d="${path(vals, w, h)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+function stack(w, h) {
+  const cols = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"];
+  const ws = cols.map((_, i) => wave(11 + i * 7).map((v) => v * (1 - i * 0.12)));
+  let acc = ws[0].map(() => 0), svg = "";
+  const tot = ws[0].map((_, j) => ws.reduce((a, s) => a + s[j], 0)), max = Math.max(...tot);
+  ws.forEach((s, i) => {
+    const lo = acc.map((a) => a / max), hi = acc.map((a, j) => (a + s[j]) / max);
+    svg += `<path d="${path(hi, w, h, lo)}" fill="${cols[i]}" fill-opacity=".85"/>`;
+    acc = acc.map((a, j) => a + s[j]);
+  });
+  return `<svg class="art" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${svg}</svg>`;
+}
+const LOGO = '<img src="../img/logo-dark.svg" alt="">';
+const foot = `<div class="foot">${LOGO}Spotify (Un)Wrapped</div>`;
+const DATES = "Jan 1 – Dec 13, 2026";
+const ITEMS = {
+  artist: { eyebrow: "My #1 artist of 2026", name: "Nadia Vell", ph: "ph-a", label: "artist photo", col: "var(--s1)", seed: 3,
+    nums: { hours: ["212", "hours"], rank: ["#1", "of 1,204 artists"], share: ["14%", "of all my listening"], days: ["241", "days with her music"] } },
+  song: { eyebrow: "My most-played song", name: "Paper Lanterns", sub: "The Quiet Hours", ph: "ph-b", label: "album cover", col: "var(--s2)", seed: 8,
+    nums: { plays: ["418", "plays"], hours: ["27", "hours"], first: ["Feb 3", "first played"] } },
+  period: { eyebrow: "My listening", name: "2026", ph: "ph-a", label: "top artist's photo", col: "var(--s1)", seed: 5,
+    nums: { hours: ["1,486", "hours"], artists: ["1,204", "artists"], top: ["212 h", "with Nadia Vell"] } },
+};
+const TOP5 = [["Nadia Vell", "212 h", "var(--s1)"], ["The Quiet Hours", "164 h", "var(--s2)"], ["Okon", "121 h", "var(--s3)"], ["Lumen Fields", "98 h", "var(--s4)"], ["Rosa Mar", "77 h", "var(--s5)"]];
+
+function photoPoster(el, kind, num, w, h) {
+  const it = ITEMS[kind], [n, u] = it.nums[num];
+  const sq = h === w, photoH = Math.round(h * (sq ? 0.62 : 0.6));
+  const list = kind === "period" ? `<div class="list">${TOP5.map(([a, hrs, c], i) => `<div><i>${i + 1}</i><u style="background:${c}"></u>${a} <span style="color:var(--poster-ink-2)">· ${hrs}</span></div>`).join("")}</div>` : "";
+  el.innerHTML = `<div class="photo ${it.ph}" style="height:${photoH}px"><span class="ph-label">${it.label}</span></div><div class="fade" style="background:linear-gradient(to bottom, transparent ${Math.round(photoH*0.5)}px, var(--poster) ${photoH}px)"></div>
+    <div class="body"><div class="eyebrow">${it.eyebrow}</div><div class="name" style="${sq ? "font-size:28px" : ""}">${it.name}${it.sub ? `<div style="font-size:14px;font-weight:500;letter-spacing:0;color:var(--poster-ink-2);margin-top:6px">${it.sub}</div>` : ""}</div>
+    ${list || `<div><span class="big" style="${sq ? "font-size:44px" : ""}">${n}</span> <span class="unit">${u}</span></div>`}
+    ${kind === "period" ? `<div style="margin-bottom:10px"><span class="big" style="font-size:40px">${n}</span> <span class="unit">${u}</span></div>` : `<div class="ribbon">${area(wave(it.seed), w - 36, sq ? 22 : 34, it.col, 0.35)}</div>`}
+    <div class="dates">${DATES}</div></div>${foot}`;
+}
+function shapePoster(el, kind, num, w, h) {
+  const it = ITEMS[kind], [n, u] = it.nums[num], artH = Math.round(h * 0.52);
+  el.innerHTML = `<div class="top"><div><div class="eyebrow">${it.eyebrow}</div><div class="name">${it.name}</div>${it.sub ? `<div class="dates" style="margin-top:4px">${it.sub}</div>` : ""}</div>
+    <div class="num"><span class="big">${n}</span><span class="unit">${u}</span></div></div>
+    ${kind === "period" ? stack(w, artH) : area(wave(it.seed), w, artH, it.col)}
+    <div class="ends dates"><span>Jan 2026</span><span>Dec 2026</span></div>${foot}`;
+  el.querySelector("svg.art").style.bottom = "48px";
+}
+photoPoster(document.getElementById("a-artist"), "artist", "hours", 270, 480);
+photoPoster(document.getElementById("a-song"), "song", "plays", 270, 480);
+photoPoster(document.getElementById("a-period"), "period", "hours", 270, 480);
+shapePoster(document.getElementById("b-artist"), "artist", "rank", 340, 340);
+shapePoster(document.getElementById("b-song"), "song", "plays", 240, 240);
+shapePoster(document.getElementById("b-period"), "period", "hours", 240, 240);
+
+// C: the maker
+const pick = { about: "artist", size: "story", look: "photo", num: "hours" };
+const NUM_LABELS = { hours: "Hours", rank: "Rank", share: "Share", days: "Days", plays: "Plays", first: "First play", artists: "Artists", top: "Top artist" };
+function drawMaker() {
+  const nums = Object.keys(ITEMS[pick.about].nums);
+  if (!nums.includes(pick.num)) pick.num = nums[0];
+  document.getElementById("num-seg").innerHTML = nums.map((k) => `<button data-v="${k}" aria-pressed="${k === pick.num}">${NUM_LABELS[k]}</button>`).join("");
+  const [w, h] = pick.size === "story" ? [270, 480] : [340, 340];
+  const st = document.getElementById("maker-stage");
+  st.className = `poster ${pick.size} ${pick.look === "photo" ? "A" : "B"}`;
+  (pick.look === "photo" ? photoPoster : shapePoster)(st, pick.about, pick.num, w, h);
+}
+document.querySelectorAll(".sheet .seg").forEach((seg) => seg.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const k = seg.dataset.k || "num";
+  pick[k] = b.dataset.v;
+  seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  drawMaker();
+}));
+drawMaker();
+</script>
+</body>
+</html>
