@@ -214,9 +214,9 @@ button.ghost:hover { background: var(--border); }
 .tm-eyebrow { display: flex; justify-content: space-between; margin: 0; font: 11px/1.4 var(--mono); color: var(--text-muted); }
 .tm-eyebrow span:first-child { letter-spacing: 0.14em; text-transform: uppercase; }
 .tm-title { margin: 14px 0 6px; font-size: clamp(30px, 6.4vw, 50px); line-height: 1.04; letter-spacing: -0.04em; font-weight: 650; }
-/* "I" in the series color, upright: Inter's italic I reads as a slash */
-.tm-title em { font-style: normal; color: var(--series-1); transition: color var(--motion-theme) ease; }
-/* The month in the title keeps its place while its words change under a drag */
+/* "I" upright: Inter's italic I reads as a slash */
+.tm-title em { font-style: normal; }
+/* The month always starts the title's second line, so the title never rewraps under a drag */
 #tm-when { white-space: nowrap; }
 .tm-lede { margin: 10px 0 0; color: var(--text-secondary); }
 /* The strip: bars sit in equal slots, 1px of air either side; the pick is one slot wide and glides between them.
@@ -243,7 +243,7 @@ button.ghost:hover { background: var(--border); }
 .tm-explore { flex: none; padding: 9px 16px; font-size: 13px; font-weight: 600; border-radius: 8px; }
 .tm-explore:hover { background: color-mix(in srgb, var(--accent) 85%, var(--text-primary)); }
 .landing-head { font-size: 20px; letter-spacing: -0.02em; }
-.steps { margin: 12px 0 16px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 8px; }
+.steps { margin: 12px 0 24px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 8px; }
 .steps li { display: flex; gap: 12px; align-items: baseline; color: var(--text-secondary); counter-increment: step; }
 .steps li::before { content: counter(step); flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-size: 12px; font-weight: 600; transform: translateY(-1px); }
 .steps em { color: var(--text-primary); font-style: normal; }
