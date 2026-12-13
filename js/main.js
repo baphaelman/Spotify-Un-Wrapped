@@ -209,6 +209,7 @@ function showView(view) {
   $("community").hidden = view !== "community";
   // The controls are about the loaded data, so there's nothing to show before an upload
   $("controls-button").hidden = !state.plays;
+  $("card-button").hidden = $("dashboard").hidden; // (a card is of the stats page's period)
   // The guide points at the stats page's controls
   $("help-open").hidden = $("dashboard").hidden;
   // The cog rides in the sticky period bar on the stats page, and in the top bar elsewhere

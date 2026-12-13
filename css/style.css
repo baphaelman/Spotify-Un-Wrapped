@@ -930,6 +930,24 @@ dialog {
   padding: 16px;
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+/* Share cards (js/card.js). The poster is always dark, like a printed thing, in either theme */
+:root { --poster-bg: #0d1013; --poster-ink: #f1f2f1; --poster-ink-2: #a9b0b5; }
+.card-dialog { width: min(760px, calc(100vw - 32px)); max-height: 92vh; }
+.card-body { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 12px; }
+.card-stage { flex: 0 1 auto; display: grid; place-items: center; width: min(320px, 100%); height: min(569px, 62vh); margin: 0 auto; }
+#card-canvas { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3); transition: opacity var(--motion-grow) var(--ease-out); }
+#card-canvas.swapping { opacity: 0; }
+.card-side { flex: 1 1 240px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card-about { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-secondary); font-size: 13px; transition: background var(--motion-fade) var(--ease-out), color var(--motion-fade) var(--ease-out), border-color var(--motion-fade) var(--ease-out); }
+.card-chip i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.card-chip:hover { color: var(--text-primary); }
+.card-chip[aria-pressed="true"] { color: var(--text-primary); border-color: var(--text-secondary); background: var(--surface-2); }
+.card-size { align-self: flex-start; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-actions button { padding: 8px 14px; font-weight: 600; }
+.card-actions .ghost { border: 1px solid var(--border); }
+@media (prefers-reduced-motion: reduce) { #card-canvas { transition: none; } }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; }
 dialog pre {
   max-height: 60vh;
@@ -1153,8 +1171,8 @@ dialog pre {
 :root[data-theme="light"] :is(#theme-toggle, .g-theme) .rays { transform: none; opacity: 1; }
 .controls { position: relative; display: flex; }
 .help { display: contents; }
-:is(#controls-button) { display: grid; place-items: center; padding: 6px 9px; color: var(--text-secondary); }
-:is(#controls-button)[hidden] { display: none; }
+:is(#controls-button, #card-button) { display: grid; place-items: center; padding: 6px 9px; color: var(--text-secondary); }
+:is(#controls-button, #card-button)[hidden] { display: none; }
 /* The standing invitation to share: big and green until the summary is in the pool */
 .share-cta { padding: 9px 18px; border: 0; border-radius: 8px; background: #1a9c4a; color: #fff; font-size: 14px; font-weight: 600; transition: background var(--motion-fade) var(--ease-out); }
 .share-cta[hidden] { display: none; }

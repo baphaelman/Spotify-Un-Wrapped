@@ -1,11 +1,12 @@
 // The open graph's share menu, in the gallery's header (gallery.js): the card as a picture with its period and the
-// site's name under it, or the address, which opens this graph as it is now (link.js).
+// site's name under it, a share card (card.js), or the address, which opens this graph as it is now (link.js).
 // The picture is the card as drawn on screen, by html-to-image (loaded on first use): most graphs aren't only an
 // ECharts canvas, so there's no one chart to export.
 import { state } from "./state.js";
 import { fmtDay } from "./format.js";
 import { tokens } from "./colors.js";
 import { writeLink } from "./link.js";
+import { openCardMaker } from "./card.js";
 
 const LIB = "https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js";
 // Its hash, as cdnjs publishes it: a changed copy doesn't run (index.html's scripts carry theirs)
@@ -168,6 +169,11 @@ menu.querySelector('[data-act="link"]').addEventListener("click", async (e) => {
     closeMenu();
     prompt("Copy this link:", location.href);
   }
+});
+
+menu.querySelector('[data-act="card"]').addEventListener("click", () => {
+  closeMenu();
+  openCardMaker();
 });
 
 // A note for a link made from someone's own data: it opens in this view only on that data

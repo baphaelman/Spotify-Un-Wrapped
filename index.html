@@ -225,6 +225,10 @@
         </div>
             <!-- Controls: the settings for the loaded data, sharing it with the community and forgetting it (main.js) -->
             <div class="controls">
+              <!-- A poster of an item or the period, to post (js/card.js) -->
+              <button id="card-button" class="ghost" type="button" aria-haspopup="dialog" aria-label="Make a card" title="Make a card" hidden>
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="3.25" y="1.25" width="9.5" height="13.5" rx="1.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 11.5 7.3 9.4l1.4 1 1.8-2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
               <button id="controls-button" class="ghost" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="controls-panel" aria-label="Settings" title="Settings" hidden>
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.6 1h2.8l.4 1.9c.4.2.8.4 1.2.7l1.8-.7 1.4 2.4-1.4 1.3a5 5 0 0 1 0 1.4l1.4 1.3-1.4 2.4-1.8-.7c-.4.3-.8.5-1.2.7L9.4 15H6.6l-.4-1.9c-.4-.2-.8-.4-1.2-.7l-1.8.7-1.4-2.4 1.4-1.3a5 5 0 0 1 0-1.4L1.8 6.7l1.4-2.4 1.8.7c.4-.3.8-.5 1.2-.7L6.6 1ZM8 10.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z"/></svg>
               </button>
@@ -696,6 +700,30 @@
     </div>
     <p class="muted small">This exact JSON is sent, and nothing else.</p>
     <pre id="preview-json"></pre>
+  </dialog>
+
+  <!-- A share card: a poster of an item or the whole period, to post (js/card.js) -->
+  <dialog id="card-dialog" class="card-dialog" aria-labelledby="card-title">
+    <div class="dialog-head">
+      <h2 id="card-title">Make a card</h2>
+      <button id="card-close" class="ghost" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="card-body">
+      <div class="card-stage"><canvas id="card-canvas" class="swapping" role="img" aria-label="The card"></canvas></div>
+      <div class="card-side">
+        <div id="card-about" class="card-about" role="group" aria-label="What the card is about"></div>
+        <div id="card-size" class="segmented card-size" role="group" aria-label="Card size">
+          <button type="button" data-size="story" aria-pressed="true">Story</button>
+          <button type="button" data-size="square" aria-pressed="false">Square</button>
+        </div>
+        <div class="card-actions">
+          <button id="card-share" class="primary" type="button" hidden>Share…</button>
+          <button id="card-download" class="primary" type="button">Download</button>
+          <button id="card-copy" class="ghost" type="button" hidden>Copy image</button>
+        </div>
+        <p id="card-status" class="muted small" role="status"></p>
+      </div>
+    </div>
   </dialog>
 
   <script type="module" src="js/main.js"></script>
