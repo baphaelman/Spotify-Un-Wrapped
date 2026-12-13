@@ -86,7 +86,9 @@ All in `js/` unless noted; each file's own comments have the details.
   `lists.js`: ranked lists and stat tiles. `store.js`: IndexedDB. `sample.js`: "Try it with sample data".
 - `link.js`: the address (view, period, artist count, pins; the open graph is the gallery's `#hash`), written a moment
   after each change through `hooks.writeLink` and read by `open` in `main.js`; `?sample` opens the sample data.
-  `share.js`: the open graph's share menu (Download image through html-to-image, loaded on first use; Copy link).
+  `share.js`: the open graph's share menu (Download image through html-to-image, loaded on first use; Copy link), Make a card…).
+  `card.js`: share cards, a poster of an item or the period drawn on a canvas (story or square), opened from the period
+  bar's card button and the share menu; its picture is the key's, asked for at most once.
 - `covers.js`: pictures (see below). `summary.js`, `api.js`, `config.js`, `community.js`, `supabase/schema.sql`: the
   community pool. `feedback.js`: "Missing something?", the owner's replies to it (shown on the asker's device until closed) and the
   owner's inbox (`#inbox`).
