@@ -166,8 +166,8 @@ function trace(g, pts, move) {
   }
 }
 
-// The art: the key's items as one flowing stream around a middle line, like the logo's bands, a hair of the poster
-// between bands. The picked item sits at its heart in full colour; the others are one quiet grey, so one colour
+// The art: the key's items as one flowing stream around a middle line, like the logo's bands, edge to edge with no
+// outlines. The picked item sits at its heart in full colour; the others are one quiet grey, so one colour
 // speaks. A period card shows them all in colour. The names are in the key (key()), each dot the colour its band has
 const sunk = (s, b, c) => (s.lit < 0 || b === s.lit ? s.colors[b] : mix(c.ink, c.bg, 0.9));
 function stream(g, s, x0, x1, top, bottom, k, c) {
@@ -185,21 +185,16 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
   for (const b of order) edges.push(edges.at(-1).map((y, i) => y - s.rows[b][i] * h));
   const xs = Array.from({ length: n }, (_, i) => x0 + (i / (n - 1)) * (x1 - x0));
   const pts = (ys) => ys.map((y, i) => [xs[i], y]);
-  order.forEach((b, j) => {
+  // Painted from the top band down, each fill running to the stream's bottom edge, so every boundary is one clean
+  // edge with no outline and no hairline seam. The grey bands alternate two close tones, so they stay apart
+  for (let j = order.length - 1; j >= 0; j--) {
+    const b = order[j];
     g.beginPath();
     trace(g, pts(edges[j + 1]), true);
-    trace(g, pts(edges[j]).reverse(), false);
+    trace(g, pts(edges[0]).reverse(), false);
     g.closePath();
-    g.fillStyle = sunk(s, b, c);
+    g.fillStyle = s.lit >= 0 && b !== s.lit ? mix(c.ink, c.bg, j % 2 ? 0.885 : 0.915) : sunk(s, b, c);
     g.fill();
-  });
-  g.strokeStyle = c.bg;
-  g.lineWidth = 2 * k;
-  g.lineCap = g.lineJoin = "round";
-  for (let j = 1; j < order.length; j++) {
-    g.beginPath();
-    trace(g, pts(edges[j]), true);
-    g.stroke();
   }
 }
 // The ranked key under the stream, every item, in columns read down: rank, a dot of the colour the stream gives it,
