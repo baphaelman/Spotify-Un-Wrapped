@@ -18,9 +18,9 @@ const W = 1080, HEIGHT = { story: 1920, square: 1080 };
 const PICTURE_WAIT_MS = 4000; // a picture not found by then isn't waited for: the line takes its place
 const ONE = { artist: "artist", album: "album", track: "song", genre: "genre" };
 
-const dialog = $("card-dialog"), canvas = $("card-canvas"), about = $("card-about"), sizes = $("card-size");
+const dialog = $("card-dialog"), canvas = $("card-canvas"), about = $("card-about"), sizes = $("card-size"), styles = $("card-style");
 const status = $("card-status");
-let pick = { name: null, size: "story" }; // name null: the whole period
+let pick = { name: null, size: "story", style: "lines" }; // name null: the whole period
 let drawn = null; // { blob promise, file name } of the poster on screen
 let ticket = 0;
 
@@ -192,16 +192,70 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
   for (const b of order) edges.push(edges.at(-1).map((y, i) => y - s.rows[b][i] * h));
   const xs = Array.from({ length: n }, (_, i) => x0 + (i / (n - 1)) * (x1 - x0));
   const pts = (ys) => ys.map((y, i) => [xs[i], y]);
-  // Painted from the top band down, each fill running to the stream's bottom edge, so every boundary is one clean
-  // edge with no outline and no hairline seam. The grey bands alternate two close tones, so they stay apart
-  for (let j = order.length - 1; j >= 0; j--) {
-    const b = order[j];
-    g.beginPath();
-    trace(g, pts(edges[j + 1]), true);
-    trace(g, pts(edges[0]).reverse(), false);
-    g.closePath();
-    g.fillStyle = s.lit >= 0 && b !== s.lit ? mix(c.ink, c.bg, j % 2 ? 0.885 : 0.915) : sunk(s, b, c);
-    g.fill();
+  const style = s.style; // (a draft: lines, chart or glow, picked in the sheet)
+  const area = (top, bot) => { g.beginPath(); trace(g, pts(top), true); trace(g, pts(bot).reverse(), false); g.closePath(); };
+  const grey = (j) => mix(c.ink, c.bg, j % 2 ? 0.885 : 0.915);
+  const flat = (gg = g) => {
+    for (let j = order.length - 1; j >= 0; j--) {
+      const b = order[j];
+      gg.beginPath(); trace(gg, pts(edges[j + 1]), true); trace(gg, pts(edges[0]).reverse(), false); gg.closePath();
+      gg.fillStyle = s.lit >= 0 && b !== s.lit ? grey(j) : sunk(s, b, c);
+      gg.fill();
+    }
+  };
+  const line = (ys, color, w) => {
+    g.beginPath(); trace(g, pts(ys), true);
+    g.strokeStyle = color; g.lineWidth = w * k; g.lineCap = g.lineJoin = "round"; g.stroke();
+  };
+  const L = order.indexOf(s.lit);
+  if (style === "lines") {
+    // a ridgeline print: every boundary a fine line over the faintest shading of its band; the picked band filled.
+    // (A period card: each band a breath of its colour, each line its band's colour)
+    order.forEach((b, j) => {
+      if (b === s.lit) return;
+      area(edges[j + 1], edges[j]);
+      g.fillStyle = s.lit >= 0 ? alpha(c.ink, j % 2 ? 0.045 : 0.03) : alpha(s.colors[b], 0.09);
+      g.fill();
+    });
+    if (L >= 0) { area(edges[L + 1], edges[L]); g.fillStyle = s.colors[s.lit]; g.fill(); }
+    edges.forEach((ys, j) => {
+      if (L >= 0 && (j === L || j === L + 1)) return;
+      line(ys, s.lit >= 0 ? alpha(c.ink, 0.3) : s.colors[order[Math.max(0, j - 1)]], 1.3);
+    });
+  } else if (style === "glow") {
+    // soft: the stream fading out toward its outer edges, the picked band glowing in it
+    const off = document.createElement("canvas");
+    off.width = g.canvas.width; off.height = g.canvas.height;
+    const o = off.getContext("2d");
+    flat(o);
+    const lo = Math.min(...edges.at(-1)), hi = Math.max(...edges[0]);
+    const fade = o.createLinearGradient(0, lo, 0, hi);
+    fade.addColorStop(0, "rgba(0,0,0,0.15)"); fade.addColorStop(0.5, "rgba(0,0,0,1)"); fade.addColorStop(1, "rgba(0,0,0,0.15)");
+    o.globalCompositeOperation = "destination-in";
+    o.fillStyle = fade; o.fillRect(0, 0, off.width, off.height);
+    g.drawImage(off, 0, 0);
+    if (L >= 0) {
+      g.save();
+      g.shadowColor = alpha(s.colors[s.lit], 0.7); g.shadowBlur = 60 * k;
+      area(edges[L + 1], edges[L]);
+      const gr = g.createLinearGradient(0, lo, 0, hi);
+      gr.addColorStop(0, mix(s.colors[s.lit], "#ffffff", 0.35)); gr.addColorStop(1, s.colors[s.lit]);
+      g.fillStyle = gr; g.fill();
+      g.restore();
+    }
+  } else if (style === "chart") {
+    // the site's own chart at rest: each band a light tint of its colour under a coloured line on its outer edge
+    order.forEach((b, j) => {
+      area(edges[j + 1], edges[j]);
+      const col = s.lit >= 0 && b !== s.lit ? mix(c.ink, c.bg, 0.6) : s.colors[b];
+      g.fillStyle = b === s.lit ? col : alpha(col, s.lit >= 0 ? 0.12 : 0.22);
+      g.fill();
+    });
+    order.forEach((b, j) => {
+      if (b === s.lit) return;
+      const col = s.lit >= 0 ? mix(c.ink, c.bg, 0.6) : s.colors[b];
+      line(j < (L >= 0 ? L : order.length / 2) ? edges[j] : edges[j + 1], col, 2.5);
+    });
   }
 }
 // The ranked key under the stream, every item, in columns read down: rank, a dot of the colour the stream gives it,
@@ -411,6 +465,7 @@ async function render(opening = false) {
     opening ? null : wait(dur(GROW_MS)), // (the old poster fades out meanwhile)
   ]);
   if (mine !== ticket) return;
+  d.stream.style = pick.style;
   const out = await draw(d, pick.size, img);
   if (mine !== ticket) return;
   canvas.width = out.width;
@@ -459,6 +514,15 @@ export function openCardMaker(name) {
   dialog.showModal();
 }
 
+// (a draft: how the stream is drawn, to compare in the sheet before one is kept)
+for (const b of styles.querySelectorAll("button")) {
+  b.addEventListener("click", () => {
+    if (pick.style === b.dataset.style) return;
+    pick.style = b.dataset.style;
+    for (const c of styles.querySelectorAll("button")) c.setAttribute("aria-pressed", String(c === b));
+    render();
+  });
+}
 for (const b of sizes.querySelectorAll("button")) {
   b.addEventListener("click", () => {
     if (pick.size === b.dataset.size) return;
