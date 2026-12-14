@@ -176,12 +176,13 @@ function trace(g, pts, move) {
 // The art: the key's items as one flowing stream around a middle line, like the logo's bands, edge to edge with no
 // outlines. The picked item sits at its heart in full colour; the others are one quiet grey, so one colour
 // speaks. A period card shows them all in colour. The names are in the key (key()), each dot the colour its band has
-// The chart's look, from the dark theme's tokens (the poster is always dark): a band's tint at rest (--shade-band),
-// pinned (--shade-pin) and dimmed by a pin (--shade-dim), how much a dimmed band's outline shows (--fade-dim), and the
-// outlines' widths (the chart's 1.5 and 2.5 px, at the poster's scale); a dimmed key dot (--dim-item)
-const CHART = { shade: { rest: 0.2, pin: 0.4, dim: 0.06 }, fadeDim: 0.3, dimItem: 0.45, edge: 2.5, pinEdge: 4.5 };
+// The chart's look, from the dark theme's tokens (the poster is always dark): a band's tint at rest (--shade-band) and
+// pinned (--shade-pin); the others dimmed further than the site does (--shade-dim 0.06, --fade-dim 0.3), so the
+// picked one carries the poster; the outlines' widths (the chart's 1.5 and 2.5 px, at the poster's scale); and the
+// key's dots dimmed only a little (the site's --dim-item is 0.45: the key still has to say who is who)
+const CHART = { shade: { rest: 0.2, pin: 0.4, dim: 0.035 }, fadeDim: 0.18, dimItem: 0.75, edge: 2.5, pinEdge: 4.5 };
 // A band's colour as the key's dot shows it: its own when it's picked or on a period card; behind a picked one, the
-// others' grey, or (Chart) their own colours dimmed as the site's key dims them while one is pinned (--dim-item)
+// others' grey, or (Chart) their own colours, a little dimmed
 const sunk = (s, b, c) =>
   s.lit < 0 || b === s.lit ? s.colors[b] : s.style === "chart" ? mix(c.bg, s.colors[b], CHART.dimItem) : mix(c.ink, c.bg, 0.9);
 function stream(g, s, x0, x1, top, bottom, k, c) {
