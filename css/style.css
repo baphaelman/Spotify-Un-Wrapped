@@ -271,9 +271,16 @@ button.ghost:hover { background: var(--border); }
 .tm-num, .tm-artist { font-size: clamp(30px, 4.6vw, 48px); font-weight: 650; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 /* The artist names crossfade: each sits in the same grid cell, the newest on top */
 .tm-artist { display: grid; min-width: 0; }
-.tm-artist > span { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 0.08em; }
-/* A colored artist's swatch, as on the page's chips */
-.tm-swatch { display: inline-block; width: 0.42em; height: 0.42em; margin: 0 0.24em 0.12em 0; border-radius: 3px; vertical-align: middle; }
+.tm-artist > span { grid-area: 1 / 1; display: flex; align-items: center; gap: 0.28em; min-width: 0; padding-bottom: 0.08em; }
+.tm-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The artist's picture, round as on the page's artist keys: their initial until it comes, then the photo fading in.
+   One in the graph wears a ring of their color */
+/* (its own font is half the name's, so 2.16em is about the name's height) */
+.tm-pic { position: relative; flex: none; width: 2.16em; height: 2.16em; display: grid; place-items: center; border-radius: 50%; overflow: hidden;
+  background: color-mix(in srgb, var(--c, var(--text-muted)) 22%, var(--surface)); color: var(--text-secondary); font-size: 0.5em; font-weight: 600; letter-spacing: 0;
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--c, transparent); margin: 4px; }
+.tm-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--motion-enter) var(--ease-out); }
+.tm-pic img.shown { opacity: 1; }
 .tm-small { font-size: 14px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .tm-explore { padding: 12px 20px; font-size: 15px; font-weight: 600; border-radius: 10px; white-space: nowrap; transition: background var(--motion-fade) var(--ease-out); }
 .tm-explore:hover { background: color-mix(in srgb, var(--accent) 85%, var(--text-primary)); }
@@ -323,7 +330,12 @@ button.ghost:hover { background: var(--border); }
   .chart-legend.tm-key { flex-wrap: wrap; }
   .tm-key .legend-item { font-size: 12px; padding: 3px 8px; }
 }
-@media (prefers-reduced-motion: reduce) { .tm-win, .tm-dim, .tm-band, .tm-edge { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tm-win, .tm-dim, .tm-band, .tm-edge, .tm-pic img { transition: none; } }
+/* The show-all box rests while everyone's shown (its title says how to leave an artist out) */
+.tm-key .legend-all[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.tm-key .legend-all[aria-disabled="true"]:hover { color: var(--text-muted); }
+.tm-key .legend-all[aria-disabled="true"] .all-glyph { opacity: 0; }
+.tm-key .all-glyph { transition: opacity var(--motion-fade) var(--ease-out); }
 
 .status { min-height: 1.5em; text-align: center; color: var(--text-secondary); }
 .status.error { color: var(--series-8); }

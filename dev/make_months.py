@@ -10,6 +10,10 @@ PERIODS, the periods the Time Machine steps through, by length: { month: rows, s
 WAVES, the graph: the top ARTISTS of the whole span (leaving out LEAVE_OUT, the owner's pick), as hours per week (in tenths), smoothed over days (a Gaussian,
 SIGMA_DAYS) and taken every STEP_DAYS from `start`. The page stacks them as shares, as the period bar's timeline does:
   { start: "YYYY-MM-DD", days, step, artists: [names, top first], hours: [[per sample] per artist] }
+PICTURE_IDS, for the readout's artist picture: { artist: [their PICTURE_TRACKS most-played track IDs] } for every
+artist a period names, counted and ordered as js/views.js does for the page (by plays over the whole history, first
+played first among ties), so the picture's key (covers.js: "artist:<first ID>") is the one the sample's page asks
+for, and a picture looked up there is already known here.
 
   python3 dev/make_months.py
 """
@@ -24,12 +28,14 @@ ARTISTS = 8  # (few enough for their names to sit on one line under the graph)
 LEAVE_OUT = {"Ouska", "BROCKHAMPTON"}
 SIGMA_DAYS = 18
 STEP_DAYS = 6
+PICTURE_TRACKS = 5  # (js/views.js)
 
 d = json.loads(gzip.decompress((ROOT / "sample/history.json.gz").read_bytes()))
 artist_of = [a for _, a, _, _ in d["tracks"]]
 hours = defaultdict(float)
 by_artist = defaultdict(lambda: defaultdict(float))
 daily = defaultdict(lambda: defaultdict(float))  # date -> artist -> hours
+track_plays = defaultdict(dict)  # artist -> track ID -> plays, in the order first played
 t = d["t0"]
 for dt, ms, k in zip(d["dt"], d["ms"], d["k"]):
     t += dt
@@ -38,6 +44,10 @@ for dt, ms, k in zip(d["dt"], d["ms"], d["k"]):
     hours[m] += ms / 3.6e6
     by_artist[m][artist_of[k]] += ms / 3.6e6
     daily[when.date()][artist_of[k]] += ms / 3.6e6
+    tid = d["tracks"][k][3]
+    if tid:
+        ids = track_plays[d["artists"][artist_of[k]]]
+        ids[tid] = ids.get(tid, 0) + 1
 
 # Every month from the first to the last, empty ones included
 first, last = min(hours), max(hours)
@@ -102,6 +112,8 @@ periods = {
     "season": periods_of(add_months(first, -((first.month % 12) % 3)), 3),  # (a season starts in March, June, September or December)
     "year": periods_of(date(first.year, 1, 1), 12),
 }
+named = {row[3] for rows in periods.values() for row in rows}
+picture_ids = {a: [t for t, _ in sorted(track_plays[a].items(), key=lambda x: -x[1])[:PICTURE_TRACKS]] for a in sorted(named)}
 waves = {"start": first.isoformat(), "days": span, "step": STEP_DAYS, "artists": [d["artists"][a] for a in top],
          "hours": [[round(smooth(vals, i) * 70) for i in at] for vals in series]}
 
@@ -111,6 +123,8 @@ out.write_text(
     "// The landing page's Time Machine (landing.js): by length, [first day, last day, hours, top artist, their hours], UTC\n"
     "export const PERIODS = " + json.dumps(periods, ensure_ascii=False, separators=(",", ":")) + ";\n"
     "// Its graph: the top artists' hours per week (tenths), smoothed\n"
-    "export const WAVES = " + json.dumps(waves, ensure_ascii=False, separators=(",", ":")) + ";\n")
+    "export const WAVES = " + json.dumps(waves, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    "// Each named artist's most-played track IDs, for their picture (covers.js)\n"
+    "export const PICTURE_IDS = " + json.dumps(picture_ids, ensure_ascii=False, separators=(",", ":")) + ";\n")
 print(f"{len(periods['month'])} months, {len(periods['season'])} seasons, {len(periods['year'])} years, {len(at)} graph points -> {out.relative_to(ROOT)} "
       f"({out.stat().st_size / 1e3:.1f} KB)")

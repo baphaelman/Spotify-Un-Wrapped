@@ -6,7 +6,8 @@
 // artist's name crossfades. "Explore this …" opens the sample on that stretch, on "Inside your top…".
 // The sample starts downloading as soon as the visitor touches the strip, so it opens without a wait. Behind it all,
 // strings.js's strings, plucked by the pointer.
-import { PERIODS, WAVES } from "./months.js";
+import { PERIODS, WAVES, PICTURE_IDS } from "./months.js";
+import { coverFor, knownCover } from "./covers.js";
 import { startStrings } from "./strings.js";
 import { CHASE_MS, MORPH_MS, EASE_OUT, dur, easeInOut, tweenNumber } from "./motion.js";
 import { prefetchSample } from "./sample.js";
@@ -48,8 +49,37 @@ const rowAt = (day) => {
   return i < 0 ? rows.length - 1 : i;
 };
 
-// The artist's name (with their swatch, if the graph has them): the new one fades in over the old, which fades out
-// from wherever it had got to
+// The artist's name, after their picture: the new one fades in over the old, which fades out from wherever it had got
+// to. The picture is the one the sample's page shows (covers.js, by the same key), at once if this device knows it,
+// otherwise asked for only once the window has held still on the artist for COVER_WAIT_MS (a drag passes dozens, and
+// each lookup can cost Spotify calls: docs/pictures.md). Until it comes, the circle holds their initial. An artist in
+// the graph has a ring in their color.
+const COVER_WAIT_MS = 250; // (as the mix card's key)
+let coverTimer = 0;
+function picture(name) {
+  const pic = document.createElement("span");
+  pic.className = "tm-pic";
+  const slot = slotOf(name);
+  if (slot >= 0) pic.style.setProperty("--c", `var(--series-${slot + 1})`);
+  pic.textContent = [...name][0] ?? "";
+  const ids = PICTURE_IDS[name];
+  if (!ids?.length) return pic;
+  const item = { kind: "artist", name, ids };
+  const put = (url) => {
+    if (!url) return;
+    const img = new Image();
+    img.alt = "";
+    img.decoding = "async";
+    img.addEventListener("load", () => img.classList.add("shown"));
+    img.src = url;
+    pic.append(img);
+  };
+  const known = knownCover(item);
+  clearTimeout(coverTimer);
+  if (known !== undefined) put(known);
+  else coverTimer = setTimeout(() => shownName === name && coverFor(item, { soon: true }).then(put), COVER_WAIT_MS);
+  return pic;
+}
 function setArtist(name, ms) {
   if (name === shownName) return;
   shownName = name;
@@ -67,14 +97,10 @@ function setArtist(name, ms) {
   // (a fast drag leaves a few fading at once: the faintest go)
   while (box.children.length > 3) box.firstElementChild.remove();
   const el = document.createElement("span");
-  const slot = slotOf(name);
-  if (slot >= 0) {
-    const sw = document.createElement("i");
-    sw.className = "tm-swatch";
-    sw.style.background = `var(--series-${slot + 1})`;
-    el.append(sw);
-  }
-  el.append(name);
+  const nm = document.createElement("span");
+  nm.className = "tm-name";
+  nm.textContent = name;
+  el.append(picture(name), nm);
   box.append(el);
   if (ms) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE_OUT.css });
 }
@@ -222,7 +248,8 @@ function syncKey() {
   if (!all) return;
   const n = WAVES.artists.length - hidden.size;
   all.setAttribute("aria-checked", !hidden.size ? "true" : n ? "mixed" : "false");
-  all.title = hidden.size ? "Show all my top artists" : "Hide all my top artists";
+  all.setAttribute("aria-disabled", !hidden.size);
+  all.title = hidden.size ? "Show all my top artists" : "Click an artist's color to leave out one you don't want to compare";
   all.setAttribute("aria-label", all.title);
   all.querySelector(".all-glyph").classList.toggle("plus", hidden.size > 0);
 }
@@ -252,13 +279,14 @@ export function setupLanding({ explore }) {
     chip.addEventListener("pointerleave", () => bands[k].classList.remove("hover"));
     return chip;
   }));
-  // Ahead of the chips, as in the period bar: a box that shows everyone once anyone's hidden, or hides them all
+  // Ahead of the chips, as in the period bar: a box that brings everyone back once anyone's hidden. Hiding them all
+  // means little without pins to keep, so until then it rests, and says how to leave an artist out
   const all = document.createElement("button");
   all.type = "button";
   all.className = "legend-item legend-all";
   all.setAttribute("role", "checkbox");
   all.innerHTML = '<span class="all-box"><span class="all-glyph"></span></span>';
-  all.addEventListener("click", () => setHidden(svg, hidden.size ? [] : WAVES.artists.map((_, k) => k)));
+  all.addEventListener("click", () => hidden.size && setHidden(svg, []));
   $("time-machine").querySelector(".tm-key").prepend(all);
   syncKey();
   const months = PERIODS.month;
