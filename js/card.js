@@ -178,9 +178,12 @@ function trace(g, pts, move) {
 // speaks. A period card shows them all in colour. The names are in the key (key()), each dot the colour its band has
 // The chart's look, from the dark theme's tokens (the poster is always dark): a band's tint at rest (--shade-band),
 // pinned (--shade-pin) and dimmed by a pin (--shade-dim), how much a dimmed band's outline shows (--fade-dim), and the
-// outlines' widths (the chart's 1.5 and 2.5 px, at the poster's scale)
-const CHART = { shade: { rest: 0.2, pin: 0.4, dim: 0.06 }, fadeDim: 0.3, edge: 2.5, pinEdge: 4.5 };
-const sunk = (s, b, c) => (s.lit < 0 || b === s.lit ? s.colors[b] : mix(c.ink, c.bg, 0.9));
+// outlines' widths (the chart's 1.5 and 2.5 px, at the poster's scale); a dimmed key dot (--dim-item)
+const CHART = { shade: { rest: 0.2, pin: 0.4, dim: 0.06 }, fadeDim: 0.3, dimItem: 0.45, edge: 2.5, pinEdge: 4.5 };
+// A band's colour as the key's dot shows it: its own when it's picked or on a period card; behind a picked one, the
+// others' grey, or (Chart) their own colours dimmed as the site's key dims them while one is pinned (--dim-item)
+const sunk = (s, b, c) =>
+  s.lit < 0 || b === s.lit ? s.colors[b] : s.style === "chart" ? mix(c.bg, s.colors[b], CHART.dimItem) : mix(c.ink, c.bg, 0.9);
 function stream(g, s, x0, x1, top, bottom, k, c) {
   const n = s.rows[0]?.length ?? 0, m = s.rows.length;
   if (!m) return;
@@ -230,6 +233,8 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
       if (L >= 0 && (j === L || j === L + 1)) return;
       line(ys, s.lit >= 0 ? mix(c.ink, c.bg, 0.7) : s.colors[owner(j)], 1.3); // (opaque: where lines meet they don't brighten)
     });
+    // the picked band outlined too, a lighter line of its own colour, a touch heavier (a pin outlines)
+    if (L >= 0) for (const ys of [edges[L], edges[L + 1]]) line(ys, mix(s.colors[s.lit], "#ffffff", 0.6), 2.4);
   } else if (style === "glow") {
     // soft: the stream fading out toward its outer edges, the picked band glowing in it
     const off = document.createElement("canvas");
