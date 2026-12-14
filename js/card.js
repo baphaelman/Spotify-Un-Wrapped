@@ -15,7 +15,6 @@ import { dayToDate } from "./aggregate.js";
 import { dur, GROW_MS } from "./motion.js";
 
 const W = 1080, HEIGHT = { story: 1920, square: 1080 };
-const M = 80; // the poster's side margin (px of the 1080)
 const PICTURE_WAIT_MS = 4000; // a picture not found by then isn't waited for: the line takes its place
 const SITE = "Spotify (Un)Wrapped";
 const ONE = { artist: "artist", album: "album", track: "song", genre: "genre" };
@@ -74,8 +73,10 @@ function subject(name) {
     lit: name === null ? -1 : names.indexOf(name),
   };
   if (name === null) {
+    // (the number is the hero: no name, the eyebrow says whose and when)
+    const eyebrow = /^\d{4}$/.test(label) ? `My ${label} in music` : label === "All time" ? "My listening, all time" : "My listening";
     return {
-      eyebrow: "My listening", name: of ? label : `${fmtDay(lo, short)} – ${fmtDay(hi, short)}`, sub: null,
+      eyebrow, name: null, sub: null,
       number: hoursNumber(ranked.reduce((s, [, e]) => s + e.hours, 0)), ...dates, cover: null, stream, file: "my-listening",
     };
   }
@@ -158,10 +159,10 @@ function trace(g, pts, move) {
   }
 }
 
-// The art: the key's items as one flowing stream around a middle line, like the logo's bands. The picked item sits at
-// its heart in full colour with a light edge along its top (a pin's outline); the others are their own colours, faint,
-// biggest nearest the middle. A period card shows them all in colour, a hair of the poster between bands. The names
-// are in the ranked key under it (key()), not on the bands
+// The art: the key's items as one flowing stream around a middle line, like the logo's bands, a hair of the poster
+// between bands. The picked item sits at its heart in full colour; the others are one quiet grey, so one colour
+// speaks. A period card shows them all in colour. The names are in the key (key()), each dot the colour its band has
+const sunk = (s, b, c) => (s.lit < 0 || b === s.lit ? s.colors[b] : mix(c.ink, c.bg, 0.9));
 function stream(g, s, x0, x1, top, bottom, k, c) {
   const n = s.rows[0]?.length ?? 0, m = s.rows.length;
   if (!m) return;
@@ -177,64 +178,52 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
   for (const b of order) edges.push(edges.at(-1).map((y, i) => y - s.rows[b][i] * h));
   const xs = Array.from({ length: n }, (_, i) => x0 + (i / (n - 1)) * (x1 - x0));
   const pts = (ys) => ys.map((y, i) => [xs[i], y]);
-  const shape = (j) => {
+  order.forEach((b, j) => {
     g.beginPath();
     trace(g, pts(edges[j + 1]), true);
     trace(g, pts(edges[j]).reverse(), false);
     g.closePath();
-  };
-  const mid0 = order.indexOf(s.lit >= 0 ? s.lit : order[Math.floor(order.length / 2)]);
-  order.forEach((b, j) => {
-    shape(j);
-    g.fillStyle = s.lit < 0 ? alpha(s.colors[b], 0.8) : b === s.lit ? s.colors[b] : alpha(s.colors[b], 0.13);
+    g.fillStyle = sunk(s, b, c);
     g.fill();
   });
-  const line = (j, color, width) => {
+  g.strokeStyle = c.bg;
+  g.lineWidth = 2 * k;
+  g.lineCap = g.lineJoin = "round";
+  for (let j = 1; j < order.length; j++) {
     g.beginPath();
     trace(g, pts(edges[j]), true);
-    g.strokeStyle = color;
-    g.lineWidth = width * k;
-    g.lineCap = g.lineJoin = "round";
     g.stroke();
-  };
-  if (s.lit < 0) for (let j = 1; j < order.length; j++) line(j, c.bg, 3); // (a hair of the poster between bands)
-  else {
-    // each faint band's line along its outer edge, as the chart draws a band at rest; the picked one outlined
-    order.forEach((b, j) => { if (b !== s.lit) line(j < mid0 ? j : j + 1, alpha(s.colors[b], 0.6), 2.5); });
-    const light = mix(s.colors[s.lit], "#ffffff", 0.45);
-    line(mid0, light, 3);
-    line(mid0 + 1, light, 3);
   }
 }
-// The ranked key under the stream, every item in it: rank, a dot of the item's colour, its name and hours. The picked
-// item bright and bold, the rest quieter
-function key(g, s, x, top, width, rowH, k, c) {
+// The ranked key under the stream, every item, in columns read down: rank, a dot of the colour the stream gives it,
+// the name, and its hours set flush right (the key ranks by hours, a song card's number is plays). The picked item bold and bright, the rest a step back
+function key(g, s, x, top, width, cols, rowH, k, c) {
   const items = s.rows.map((_, b) => b).sort((a, b) => s.hours[b] - s.hours[a]);
-  const size = Math.round(30 * k), small = `400 ${Math.round(24 * k)}px ${c.mono}`;
-  g.textBaseline = "middle";
+  const per = Math.ceil(items.length / cols), gutter = 48 * k, colW = (width - gutter * (cols - 1)) / cols;
+  const name = Math.round(30 * k), small = Math.round(25 * k);
+  g.textBaseline = "alphabetic";
   items.forEach((b, i) => {
-    const cy = top + i * rowH + rowH / 2;
+    const cx = x + Math.floor(i / per) * (colW + gutter), base = top + (i % per) * rowH + rowH * 0.62;
     const picked = b === s.lit, quiet = s.lit >= 0 && !picked;
-    g.font = small;
-    g.fillStyle = alpha(c.ink2, quiet ? 0.7 : 1);
+    g.font = `500 ${small}px ${c.sans}`;
+    g.fillStyle = alpha(c.ink2, 0.7);
     g.textAlign = "right";
-    g.fillText(String(s.ranks[b] || ""), x + 34 * k, cy + 1);
-    g.textAlign = "left";
-    g.fillStyle = s.colors[b];
-    g.beginPath();
-    g.arc(x + 58 * k, cy, 9 * k, 0, Math.PI * 2);
-    g.fill();
+    g.fillText(String(s.ranks[b] || ""), cx + 26 * k, base);
     const hrs = hoursNumber(s.hours[b]).join(" ").replace(/ hours?$/, " h").replace(/ minutes?$/, " min");
+    g.fillStyle = picked ? c.ink : c.ink2;
+    g.fillText(hrs, cx + colW, base);
     const hw = g.measureText(hrs).width;
-    g.font = `${picked ? 700 : 500} ${size}px ${c.sans}`;
-    let name = s.labels[b];
-    while (name.length > 2 && g.measureText(name).width > width - 96 * k - hw) name = name.slice(0, -2) + "…";
-    g.fillStyle = quiet ? alpha(c.ink, 0.72) : c.ink;
-    g.fillText(name, x + 80 * k, cy);
-    const nw = g.measureText(name).width;
-    g.font = small;
-    g.fillStyle = alpha(c.ink2, quiet ? 0.7 : 1);
-    g.fillText(hrs, x + 80 * k + nw + 16 * k, cy + 1);
+    g.textAlign = "left";
+    g.fillStyle = sunk(s, b, c);
+    g.beginPath();
+    g.arc(cx + 50 * k, base - name * 0.36, 7 * k, 0, Math.PI * 2);
+    g.fill();
+    g.font = `${picked ? 700 : 500} ${name}px ${c.sans}`;
+    const room = colW - 72 * k - hw - 20 * k;
+    let label = s.labels[b];
+    while (label.length > 2 && g.measureText(label).width > room) label = label.slice(0, -2).trimEnd() + "…";
+    g.fillStyle = quiet ? alpha(c.ink, 0.74) : c.ink;
+    g.fillText(label, cx + 72 * k, base);
   });
 }
 
@@ -244,131 +233,146 @@ function cover(g, img, w, h) {
   g.drawImage(img, (w - dw) / 2, (h - dh) * 0.3, dw, dh); // (faces sit high: keep more of the top)
 }
 
+// The poster, on one grid: a margin all round, everything flush to its left edge (the key's hours to its right), and
+// gaps from one scale. Top to bottom: the picture (a story's top, fading into the poster; a square's, small beside
+// the words), the words (eyebrow, name, the number with its unit over the window it counts), the stream, the ranked
+// key, and the logo under a hairline. The stream takes whatever room is left. One family, Inter: the name bold, the
+// number regular and large, everything else small
 async function draw(d, size, img) {
-  const H = HEIGHT[size], sq = size === "square", k = sq ? 0.8 : 1;
+  const H = HEIGHT[size], sq = size === "square", k = sq ? 0.78 : 1, M = sq ? 72 : 88;
   const out = document.createElement("canvas");
   out.width = W;
   out.height = H;
   const g = out.getContext("2d");
   const root = getComputedStyle(document.documentElement), css = (v) => root.getPropertyValue(v).trim();
   const t = tokens();
-  const c = { t, bg: css("--poster-bg"), ink: css("--poster-ink"), ink2: css("--poster-ink-2"), sans: t.font, mono: css("--mono") };
-  const tight = (px) => { if ("letterSpacing" in g) g.letterSpacing = `${px}px`; };
+  const c = { t, bg: css("--poster-bg"), ink: css("--poster-ink"), ink2: css("--poster-ink-2"), sans: t.font };
+  const track = (px) => { if ("letterSpacing" in g) g.letterSpacing = `${px}px`; };
+  const lit = d.stream.lit >= 0 ? d.stream.colors[d.stream.lit] : null;
   g.fillStyle = c.bg;
   g.fillRect(0, 0, W, H);
 
-  // The top: eyebrow, name (and its artist), then the number with its unit and the window it counts, side by side,
-  // or the window under them when there's no room. A square shows the picture small beside all of it; a story fills
-  // its top with the picture
-  const avatar = sq && img ? 176 : 0, textX = M + (avatar ? avatar + 36 : 0), textW = W - M - textX;
-  const nameFit = fit(g, d.name, textW, Math.round(136 * k), Math.round(60 * k), (s) => `700 ${s}px ${c.sans}`);
-  const nameH = nameFit.lines.length * nameFit.size * 1.02;
-  const numSize = sq ? 112 : 230, capH = numSize * 0.74, gap = numSize * 0.09;
-  const numFont = `700 ${numSize}px ${c.sans}`, unitFont = `500 ${Math.round(numSize * (sq ? 0.3 : 0.26))}px ${c.sans}`;
-  const rangeSize = Math.round(sq ? 26 : 32), rangeFont = `400 ${rangeSize}px ${c.mono}`;
-  tight(-numSize * 0.045);
+  // ----- measure the words -----
+  const avatar = sq && img ? 184 : 0, textX = M + (avatar ? avatar + 40 : 0), textW = W - M - textX;
+  const eyeSize = Math.round(26 * k), eyeGap = 26 * k;
+  const nameFit = d.name === null ? { size: 0, lines: [] } : fit(g, d.name, textW, Math.round(132 * k), Math.round(60 * k), (s) => `700 ${s}px ${c.sans}`);
+  const lead = nameFit.size * 1.0, nameH = nameFit.lines.length ? (nameFit.lines.length - 1) * lead + nameFit.size * 0.74 : 0; // (cap to baseline)
+  const subSize = Math.round(40 * k), subH = d.sub ? 30 * k + subSize * 0.74 : 0;
+  const numSize = (d.name === null ? 1.3 : 1) * (sq ? 150 : 210), numCap = numSize * 0.73, numGap = numSize * 0.1;
+  const unitSize = Math.round(numSize * 0.22), dateSize = Math.round(28 * k);
+  const numFont = `400 ${numSize}px ${c.sans}`, unitFont = `500 ${unitSize}px ${c.sans}`, dateFont = `400 ${dateSize}px ${c.sans}`;
+  track(-numSize * 0.05);
   g.font = numFont;
   const nw = g.measureText(d.number[0]).width;
-  tight(0);
+  track(0);
   g.font = unitFont;
   const uw = g.measureText(d.number[1]).width;
-  g.font = rangeFont;
-  const rw = g.measureText(d.range).width;
-  const beside = nw + gap + Math.max(uw, rw) <= textW; // (else the window goes under the number)
-  const numH = capH + (beside ? 0 : rangeSize * 1.9);
-  const words = 30 * k + 22 * k + nameH + (d.sub ? 22 * k + 44 * k : 0) + 36 * k + numH;
+  g.font = dateFont;
+  const dw = g.measureText(d.range).width;
+  const beside = nw + numGap + Math.max(uw, dw) <= textW; // (else the window goes under the number)
+  const numH = numCap + (beside ? 0 : dateSize * 1.9);
+  const toNum = (d.name === null ? 32 : sq ? 52 : 64) * k;
+  const words = eyeSize * 0.74 + (nameH ? eyeGap : 0) + nameH + subH + toNum + numH; // (eyebrow cap to number baseline)
 
-  // The foot: the ranked key on the left, the logo and the site's name at the right, level with its last row
-  const rowH = 46 * k, listH = d.stream.rows.length * rowH, rightW = 360 * k;
-  const blockTop = H - (sq ? 56 : 64) - listH;
-  let textTop, streamTop, streamBottom = blockTop - (sq ? 40 : 56);
+  // ----- the foot and the key, from the bottom up -----
+  const n = d.stream.rows.length, cols = sq || n > 5 ? 2 : 1, rowH = 50 * k, keyH = Math.ceil(n / cols) * rowH;
+  const footSize = Math.round(26 * k), footBase = H - M + footSize * 0.2;
+  const ruleY = footBase - footSize * 0.74 - 32 * k;
+  const keyTop = ruleY - 28 * k - keyH;
+  let streamBottom = keyTop - (sq ? 36 : 56) * k;
+
+  // ----- the picture and the words, from the top down -----
+  let textTop, streamTop;
   if (sq) {
-    textTop = M;
     const head = Math.max(avatar, words);
-    streamTop = textTop + head + 40;
+    textTop = M + (head - words) / 2;
+    streamTop = M + head + 40 * k;
     if (avatar) {
-      const ay = textTop + (head - avatar) / 2;
+      const ay = M + (head - avatar) / 2;
       g.save();
       g.beginPath();
       if (state.dim === "artist") g.arc(M + avatar / 2, ay + avatar / 2, avatar / 2, 0, Math.PI * 2);
-      else g.roundRect(M, ay, avatar, avatar, 14);
+      else g.roundRect(M, ay, avatar, avatar, 12);
       g.clip();
       g.drawImage(img, M, ay, avatar, avatar);
       g.restore();
     }
-    textTop += (head - words) / 2;
   } else if (img) {
-    streamTop = streamBottom - 400;
+    streamTop = Math.max(streamBottom - 400, 0);
     textTop = streamTop - 64 - words;
-    const ph = Math.round(textTop + 240);
+    // the picture fills the top and melts into the poster under the words, on an eased curve (no seam where it ends)
+    const ph = Math.round(textTop + words * 0.7);
     g.save();
     g.beginPath();
     g.rect(0, 0, W, ph);
     g.clip();
     cover(g, img, W, ph);
     g.restore();
-    const fade = g.createLinearGradient(0, ph * 0.45, 0, ph);
-    fade.addColorStop(0, alpha(c.bg, 0));
-    fade.addColorStop(0.6, alpha(c.bg, 0.8));
-    fade.addColorStop(1, c.bg);
+    const from = ph * 0.38, fade = g.createLinearGradient(0, from, 0, ph);
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12;
+      fade.addColorStop(u, alpha(c.bg, u * u * (3 - 2 * u)));
+    }
     g.fillStyle = fade;
-    g.fillRect(0, 0, W, ph + 1);
+    g.fillRect(0, from, W, ph - from + 1);
   } else {
-    textTop = M + 40;
-    streamTop = textTop + words + 72;
+    // no picture: the stream no taller than a picture's would be, the words and it centred in the room above the key
+    const streamH = Math.min(sq ? 9999 : 520, streamBottom - M - 56 - words - 80);
+    textTop = sq ? M : M + 56 + Math.max(0, (streamBottom - (M + 56) - words - 80 - streamH) * 0.45);
+    streamTop = textTop + words + 80;
+    if (!sq) streamBottom = streamTop + streamH;
   }
 
   stream(g, d.stream, 0, W, streamTop, streamBottom, k, c);
-  key(g, d.stream, M, blockTop, W - 2 * M - rightW, rowH, k, c);
+  key(g, d.stream, M, keyTop, W - 2 * M, cols, rowH, k, c);
 
-  g.textBaseline = "top";
-  g.shadowColor = alpha(c.bg, 0.55);
-  g.shadowBlur = img && !sq ? 28 : 0;
-  let y = textTop;
-  g.fillStyle = d.stream.lit >= 0 ? mix(d.stream.colors[d.stream.lit], "#ffffff", 0.3) : c.ink2; // (ties the name to its band)
-  g.font = `600 ${Math.round(30 * k)}px ${c.sans}`;
-  tight(4 * k);
+  // ----- the words -----
+  g.textBaseline = "alphabetic";
+  g.shadowColor = alpha(c.bg, 0.5);
+  g.shadowBlur = img && !sq ? 24 : 0;
+  let y = textTop + eyeSize * 0.74;
+  g.fillStyle = lit ? mix(lit, "#ffffff", 0.35) : c.ink2; // (ties the name to its band)
+  g.font = `600 ${eyeSize}px ${c.sans}`;
+  track(eyeSize * 0.16);
   g.fillText(d.eyebrow.toUpperCase(), textX, y);
-  y += 52 * k;
+  if (nameH) y += eyeGap + nameFit.size * 0.74;
   g.fillStyle = c.ink;
   g.font = `700 ${nameFit.size}px ${c.sans}`;
-  tight(-nameFit.size * 0.04);
-  nameFit.lines.forEach((l, i) => g.fillText(l, textX, y + i * nameFit.size * 1.02));
-  y += nameH + 22 * k;
+  track(-nameFit.size * 0.035);
+  nameFit.lines.forEach((l, i) => g.fillText(l, textX - nameFit.size * 0.04, y + i * lead));
+  if (nameH) y += (nameFit.lines.length - 1) * lead;
   if (d.sub) {
+    y += 30 * k + subSize * 0.74;
     g.fillStyle = c.ink2;
-    tight(0);
-    const sub = fit(g, d.sub, textW, Math.round(44 * k), Math.round(30 * k), (s) => `500 ${s}px ${c.sans}`);
+    track(-subSize * 0.01);
+    const sub = fit(g, d.sub, textW, subSize, Math.round(30 * k), (s) => `500 ${s}px ${c.sans}`);
     g.font = `500 ${sub.size}px ${c.sans}`;
     g.fillText(sub.lines[0], textX, y);
-    y += 44 * k;
   }
-  y += 36 * k - 22 * k;
-
-  // The number; beside it its unit over the window it counts (both ending on the number's baseline)
-  g.textBaseline = "alphabetic";
-  const base = y + capH, nx = textX - numSize * 0.03;
+  // The number; beside it its unit over the window it counts, the window on the number's baseline
+  const base = y + toNum + numCap, nx = textX - numSize * 0.05;
   g.fillStyle = c.ink;
   g.font = numFont;
-  tight(-numSize * 0.045);
+  track(-numSize * 0.05);
   g.fillText(d.number[0], nx, base);
-  tight(0);
-  g.fillStyle = c.ink2;
+  track(0);
+  const sx = nx + nw + numGap;
   g.font = unitFont;
-  g.fillText(d.number[1], nx + nw + gap, beside ? base - rangeSize * 1.5 : base);
-  g.font = rangeFont;
-  g.fillText(d.range, beside ? nx + nw + gap : textX, beside ? base : base + rangeSize * 1.7);
+  g.fillText(d.number[1], sx, beside ? base - dateSize * 1.55 : base);
+  g.fillStyle = c.ink2;
+  g.font = dateFont;
+  g.fillText(d.range, beside ? sx : textX, beside ? base : base + dateSize * 1.9);
   g.shadowBlur = 0;
 
-  // the logo and the site's name, level with the key's last row
-  const lg = await logoImage(), fy = blockTop + listH - rowH / 2;
-  g.textAlign = "right";
-  g.textBaseline = "middle";
-  g.font = `600 ${Math.round(30 * k)}px ${c.sans}`;
-  g.fillText(SITE, W - M, fy);
-  const sw = g.measureText(SITE).width, ls = Math.round(44 * k);
-  if (lg) g.drawImage(lg, W - M - sw - ls - 14 * k, fy - ls / 2, ls, ls);
-  g.textAlign = "left";
+  // ----- the foot: a hairline, then the logo and the site's name -----
+  g.fillStyle = alpha(c.ink, 0.14);
+  g.fillRect(M, Math.round(ruleY), W - 2 * M, Math.max(1, Math.round(1.5 * k)));
+  const lg = await logoImage(), ls = Math.round(38 * k);
+  if (lg) g.drawImage(lg, M, footBase - footSize * 0.37 - ls / 2, ls, ls);
+  g.fillStyle = c.ink2;
+  g.font = `600 ${footSize}px ${c.sans}`;
+  track(0);
+  g.fillText(SITE, M + (lg ? ls + 14 * k : 0), footBase);
   return out;
 }
 
@@ -376,14 +380,21 @@ async function draw(d, size, img) {
 
 const fileName = (s) => `unwrapped-${String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "card"}.png`;
 
-async function render() {
+async function render(opening = false) {
   const mine = ++ticket;
   const d = subject(pick.name);
-  canvas.classList.add("swapping");
+  if (opening) {
+    // (the last poster opened is still on the canvas: hide it at once, so the sheet opens empty and the new one fades in)
+    canvas.style.transition = "none";
+    canvas.classList.add("swapping");
+    void canvas.offsetWidth;
+    canvas.style.transition = "";
+  } else canvas.classList.add("swapping");
+  const font = tokens().font;
   const [img] = await Promise.all([
     pictureOf(d.cover),
-    document.fonts.load(`700 100px ${tokens().font}`).catch(() => {}),
-    wait(dur(GROW_MS)), // (the old poster fades out meanwhile)
+    Promise.all([400, 500, 600, 700].map((w) => document.fonts.load(`${w} 100px ${font}`))).catch(() => {}),
+    opening ? null : wait(dur(GROW_MS)), // (the old poster fades out meanwhile)
   ]);
   if (mine !== ticket) return;
   const out = await draw(d, pick.size, img);
@@ -430,8 +441,8 @@ export function openCardMaker(name) {
   status.textContent = "";
   paintAbout();
   for (const b of sizes.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.size === pick.size));
+  render(true);
   dialog.showModal();
-  render();
 }
 
 for (const b of sizes.querySelectorAll("button")) {
@@ -486,5 +497,5 @@ $("card-copy").addEventListener("click", async () => {
 });
 $("card-close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }); // (the backdrop)
-dialog.addEventListener("close", () => ticket++);
+dialog.addEventListener("close", () => { if (!dialog.open) ticket++; }); // (the event comes late: not if it was opened again since)
 $("card-button").addEventListener("click", () => openCardMaker());
