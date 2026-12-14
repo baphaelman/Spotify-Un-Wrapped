@@ -1,5 +1,5 @@
 // The landing page's Time Machine: the author's sample history (months.js, made by dev/make_months.py) as the period
-// bar's timeline in small, my top 10 artists' shares of what the ten played stacked in their colors, dragged or keyed
+// bar's timeline in small, my top artists' shares of what they played stacked in their colors, dragged or keyed
 // through a month, season or year at a time (the presets above it) to see that stretch's hours and top artist. A window
 // glides to the stretch picked (CSS, on the chase tier: each move cut short by the next; a new length grows or shrinks
 // it on the morph tier), the top artist's band is shaded if they have one, the hours count to the new stretch's and the
@@ -8,7 +8,7 @@
 // strings.js's strings, plucked by the pointer.
 import { PERIODS, WAVES } from "./months.js";
 import { startStrings } from "./strings.js";
-import { CHASE_MS, MORPH_MS, EASE_OUT, dur, tweenNumber } from "./motion.js";
+import { CHASE_MS, MORPH_MS, EASE_OUT, dur, easeInOut, tweenNumber } from "./motion.js";
 import { prefetchSample } from "./sample.js";
 
 const $ = (id) => document.getElementById(id);
@@ -124,36 +124,55 @@ function setKind(next) {
   pick(rowAt(anchor), MORPH_MS, false);
 }
 
-// The graph, drawn once in days across and shares up (stretched to fit, the lines kept thin), as the period bar's
-// timeline: each band from the one under it to its own top, filled with a tint and edged in its color, my top artist
-// at the bottom; a tick at each new year. Where the ten played little, a share leans toward that artist's share over
-// the months around (PRIOR_POINTS), so a few minutes' listening doesn't swing the whole stack
+// The graph, in days across and shares up (stretched to fit, the lines kept thin), as the period bar's timeline: each
+// shown artist's band from the one under it to its own top, filled with a tint and edged in its color, the top artist
+// at the bottom; a tick at each new year. Where the shown artists played little, a share leans toward that artist's
+// share over the months around (PRIOR_POINTS), so a few minutes' listening doesn't swing the whole stack. A hidden
+// artist's band closes to nothing and the others widen to fill the stack, on the morph tier, from wherever they are.
 const PRIOR_POINTS = 15; // graph points either side (WAVES.step days each)
 const PRIOR_WEIGHT = 40; // tenths of an hour a week: how much listening it takes to outweigh the months around
+const H = 100;
+const series = WAVES.hours;
+const xs = series[0].map((_, j) => Math.min(j * WAVES.step, D - 1) + 0.5);
+// Each artist's listening over the months around each point
+const wide = series.map((vals) => xs.map((_, j) => {
+  let s = 0;
+  for (let i = Math.max(0, j - PRIOR_POINTS); i <= Math.min(xs.length - 1, j + PRIOR_POINTS); i++) s += vals[i];
+  return s;
+}));
+const hidden = new Set(); // artist indices
+let tops = null; // the band tops on screen: [artist][point], 0..1
+let morphRaf = 0;
+// The band tops with the hidden artists left out
+function stack() {
+  let acc = new Float64Array(xs.length);
+  const out = [];
+  series.forEach((vals, k) => {
+    const next = Float64Array.from(acc);
+    if (!hidden.has(k)) {
+      for (let j = 0; j < xs.length; j++) {
+        let total = 0, wideTotal = 0;
+        for (let m = 0; m < series.length; m++) if (!hidden.has(m)) total += series[m][j], wideTotal += wide[m][j];
+        next[j] += wideTotal ? (vals[j] + (PRIOR_WEIGHT * wide[k][j]) / wideTotal) / (total + PRIOR_WEIGHT) : 0;
+      }
+    }
+    out.push(next);
+    acc = next;
+  });
+  return out;
+}
+const y = (v) => (H - H * v).toFixed(2);
+// (flat out to both ends)
+const line = (vals) => `0,${y(vals[0])}L${xs.map((x, j) => `${x.toFixed(1)},${y(vals[j])}`).join("L")}L${D},${y(vals[vals.length - 1])}`;
+function paint(svg) {
+  const floor = new Float64Array(xs.length);
+  svg.querySelectorAll("g").forEach((g, k) => {
+    const top = line(tops[k]), back = line(k ? tops[k - 1] : floor).split("L").reverse().join("L");
+    g.firstChild.setAttribute("d", `M${top}L${back}Z`);
+    g.lastChild.setAttribute("d", `M${top}`);
+  });
+}
 function drawWaves(svg) {
-  const H = 100;
-  const series = WAVES.hours;
-  const xs = series[0].map((_, j) => Math.min(j * WAVES.step, D - 1) + 0.5);
-  const totals = xs.map((_, j) => series.reduce((t, vals) => t + vals[j], 0));
-  const around = (vals, j) => {
-    let s = 0;
-    for (let i = Math.max(0, j - PRIOR_POINTS); i <= Math.min(xs.length - 1, j + PRIOR_POINTS); i++) s += vals[i];
-    return s;
-  };
-  const shares = xs.map((_, j) => {
-    const wide = series.map((vals) => around(vals, j));
-    const wideTotal = wide.reduce((t, v) => t + v, 0) || 1;
-    return series.map((vals, k) => (vals[j] + (PRIOR_WEIGHT * wide[k]) / wideTotal) / (totals[j] + PRIOR_WEIGHT));
-  });
-  const tops = [];
-  let acc = new Array(xs.length).fill(0);
-  series.forEach((_, k) => {
-    acc = acc.map((a, j) => a + shares[j][k]);
-    tops.push(acc);
-  });
-  const y = (v) => (H - H * v).toFixed(2);
-  // (flat out to both ends)
-  const line = (vals) => `0,${y(vals[0])}L${xs.map((x, j) => `${x.toFixed(1)},${y(vals[j])}`).join("L")}L${D},${y(vals[vals.length - 1])}`;
   svg.setAttribute("viewBox", `0 0 ${D} ${H}`);
   const el = (tag, attrs, parent = svg) => {
     const e = document.createElementNS(SVG, tag);
@@ -161,29 +180,57 @@ function drawWaves(svg) {
     parent.append(e);
     return e;
   };
-  const floor = new Array(xs.length).fill(0);
-  tops.forEach((top, k) => {
-    const under = k ? tops[k - 1] : floor;
+  series.forEach((_, k) => {
     const g = el("g", { style: `--c:var(--series-${k + 1})` });
-    const back = line(under).split("L").reverse().join("L");
-    el("path", { class: "tm-band", d: `M${line(top)}L${back}Z` }, g);
-    el("path", { class: "tm-edge", d: `M${line(top)}` }, g);
+    el("path", { class: "tm-band" }, g);
+    el("path", { class: "tm-edge" }, g);
   });
   for (const [from] of PERIODS.year) if (dayOf(from) > 0) el("line", { class: "tm-tick", x1: dayOf(from), x2: dayOf(from), y1: 0, y2: H });
+  tops = stack();
+  paint(svg);
+}
+// Hides or shows artist k: the bands morph to the new stack
+function toggle(svg, k) {
+  if (hidden.has(k)) hidden.delete(k);
+  else hidden.add(k);
+  svg.querySelectorAll("g")[k].classList.toggle("off", hidden.has(k));
+  const from = tops.map((t) => Float64Array.from(t)), to = stack(), ms = dur(MORPH_MS);
+  cancelAnimationFrame(morphRaf);
+  if (!ms) {
+    tops = to;
+    return paint(svg);
+  }
+  const t0 = performance.now();
+  const tick = (now) => {
+    const t = Math.min(1, (now - t0) / ms), e = easeInOut(t);
+    tops = to.map((row, k) => row.map((v, j) => from[k][j] + (v - from[k][j]) * e));
+    paint(svg);
+    if (t < 1) morphRaf = requestAnimationFrame(tick);
+  };
+  morphRaf = requestAnimationFrame(tick);
 }
 
 export function setupLanding({ explore }) {
   const strip = $("tm-strip");
   drawWaves(strip.querySelector(".tm-waves"));
   strip.setAttribute("aria-valuemin", 0);
-  // The key: a chip per artist in the graph; hovering one shades their band
-  const bands = strip.querySelectorAll(".tm-waves g");
+  // The key: a chip per artist in the graph; hovering one shades their band, and its color square hides or shows them
+  const svg = strip.querySelector(".tm-waves"), bands = svg.querySelectorAll("g");
   $("time-machine").querySelector(".tm-key").replaceChildren(...WAVES.artists.map((name, k) => {
     const chip = document.createElement("span");
     chip.className = "legend-item";
     chip.style.setProperty("--c", `var(--series-${k + 1})`);
-    const sw = document.createElement("span");
+    const sw = document.createElement("button");
+    sw.type = "button";
     sw.className = "swatch";
+    sw.setAttribute("aria-pressed", "true");
+    sw.setAttribute("aria-label", `Show ${name}`);
+    sw.title = `Hide or show ${name}`;
+    sw.addEventListener("click", () => {
+      toggle(svg, k);
+      sw.setAttribute("aria-pressed", !hidden.has(k));
+      chip.classList.toggle("hidden-artist", hidden.has(k));
+    });
     const nm = document.createElement("span");
     nm.className = "name";
     nm.textContent = name;

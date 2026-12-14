@@ -229,11 +229,17 @@ button.ghost:hover { background: var(--border); }
 .tm-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .tm-panel-title { font-size: 13px; color: var(--text-secondary); }
 .tm-kinds { flex: none; }
-.tm-key { margin-top: 6px; }
-.tm-key .legend-item { --tint: 12%; cursor: default; transition: background var(--motion-fade) var(--ease-out), border-color var(--motion-fade) var(--ease-out); }
+/* One line of chips, each name cut short before it would wrap (several lines on a phone) */
+.chart-legend.tm-key { margin-top: 6px; flex-wrap: nowrap; gap: 5px; }
+.tm-key .legend-item { --tint: 12%; flex: 0 1 auto; gap: 5px; padding: 4px 8px; cursor: default; transition: background var(--motion-fade) var(--ease-out), border-color var(--motion-fade) var(--ease-out), opacity var(--motion-fade) var(--ease-out); }
 /* The stretch's top artist, and a hovered chip, wear the hover look: a light wash of their color */
 .tm-key .legend-item:is(.lit, :hover) { background: color-mix(in srgb, var(--c) var(--tint), transparent); }
-.tm-key .legend-item .swatch { background: var(--c); }
+/* The color square hides or shows the artist: filled while shown, an outline while hidden, as on the page's chips */
+.tm-key .legend-item .swatch { cursor: pointer; }
+.tm-key .legend-item .swatch:hover { background: color-mix(in srgb, var(--c) 65%, transparent); }
+.tm-key .legend-item .swatch[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--c) 35%, transparent); }
+/* A hidden artist's edge fades as its band closes */
+.tm-waves .off .tm-edge { opacity: 0; transition-duration: var(--motion-morph); }
 /* The strip: the period bar's timeline in small (brush.js), each band a pale tint of its artist's color edged in the
    color, and a month-wide window that glides to the month picked, dimming the rest. pan-y: a finger dragging
    sideways picks months, one dragging up and down still scrolls the page */
@@ -314,6 +320,7 @@ button.ghost:hover { background: var(--border); }
   .tm-years span:nth-child(even) { visibility: hidden; }
   .yours { margin-top: 72px; }
   .tm-panel { padding: 10px 10px 12px; }
+  .chart-legend.tm-key { flex-wrap: wrap; }
   .tm-key .legend-item { font-size: 12px; padding: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .tm-win, .tm-dim, .tm-band, .tm-edge { transition: none; } }

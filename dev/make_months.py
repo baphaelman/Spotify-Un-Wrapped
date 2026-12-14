@@ -7,7 +7,7 @@ first month from which no month falls under START_HOURS.
 PERIODS, the periods the Time Machine steps through, by length: { month: rows, season: rows, year: rows }, each row
 [first day "YYYY-MM-DD", last day, hours, top artist, that artist's hours]. Seasons are the meteorological ones
 (winter is December to February). The first and last season and year count only the listening inside the span.
-WAVES, the graph: the top ARTISTS of the whole span, as hours per week (in tenths), smoothed over days (a Gaussian,
+WAVES, the graph: the top ARTISTS of the whole span (leaving out LEAVE_OUT, the owner's pick), as hours per week (in tenths), smoothed over days (a Gaussian,
 SIGMA_DAYS) and taken every STEP_DAYS from `start`. The page stacks them as shares, as the period bar's timeline does:
   { start: "YYYY-MM-DD", days, step, artists: [names, top first], hours: [[per sample] per artist] }
 
@@ -20,7 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 START_HOURS = 10
-ARTISTS = 10  # the site's 10 series colors
+ARTISTS = 8  # (few enough for their names to sit on one line under the graph)
+LEAVE_OUT = {"Ouska", "BROCKHAMPTON"}
 SIGMA_DAYS = 18
 STEP_DAYS = 6
 
@@ -75,7 +76,7 @@ for day, per in daily.items():
     if first <= day < last:
         for a, h in per.items():
             totals[a] += h
-top = [a for a, _ in sorted(totals.items(), key=lambda x: -x[1])[:ARTISTS]]
+top = [a for a, _ in sorted(totals.items(), key=lambda x: -x[1]) if d["artists"][a] not in LEAVE_OUT][:ARTISTS]
 series = [[0.0] * span for _ in top]
 for day, per in daily.items():
     if first <= day < last:
