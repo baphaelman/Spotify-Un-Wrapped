@@ -223,27 +223,38 @@ button.ghost:hover { background: var(--border); }
 /* The month always starts the title's second line, so the title never rewraps under a drag */
 #tm-when { white-space: nowrap; }
 .tm-lede { margin: 18px 0 0; font-size: 18px; color: var(--text-secondary); }
-/* The strip: bars sit in equal slots, 1px of air either side; the pick is one slot wide and glides between them.
-   pan-y: a finger dragging sideways picks months, one dragging up and down still scrolls the page */
-.tm-strip { position: relative; height: 170px; margin-top: 44px; cursor: pointer; touch-action: pan-y; outline: none; border-radius: 4px; }
+/* The strip: the period bar's timeline in small (brush.js), each band a pale tint of its artist's color edged in the
+   color, and a month-wide window that glides to the month picked, dimming the rest. pan-y: a finger dragging
+   sideways picks months, one dragging up and down still scrolls the page */
+.tm-strip { position: relative; height: 170px; margin-top: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; touch-action: pan-y; user-select: none; outline: none; }
 .tm-strip:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-.tm-bars { position: absolute; inset: 0; display: flex; align-items: flex-end; }
-.tm-bars i, .tm-pick i { display: block; border-inline: 1px solid transparent; background-clip: padding-box; border-radius: 2px 2px 0 0; }
-.tm-bars i { flex: 1; min-width: 0; background-color: color-mix(in srgb, var(--series-1) 22%, var(--surface)); transition: background-color var(--motion-fade) var(--ease-out); }
-.tm-bars i:hover { background-color: color-mix(in srgb, var(--series-1) 38%, var(--surface)); }
-.tm-pick { position: absolute; left: 0; bottom: 0; height: 100%; pointer-events: none; will-change: transform; }
-.tm-pick i { position: absolute; inset: 0; transform-origin: bottom; will-change: transform; }
-.tm-pick-all { background-color: color-mix(in srgb, var(--series-1) 62%, var(--surface)); }
-.tm-pick-top { background-color: var(--series-1); }
-.tm-pick, .tm-pick i { transition: transform var(--motion-chase) var(--ease-out), background-color var(--motion-theme) ease; }
-.tm-years { position: relative; height: 24px; border-top: 1px solid var(--axis); font: 12px/1 var(--mono); color: var(--text-muted); }
-.tm-years span { position: absolute; top: 0; padding: 7px 0 0 5px; border-left: 1px solid var(--axis); height: 13px; line-height: 13px; box-sizing: content-box; }
+.tm-waves { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 7px; overflow: hidden; }
+.tm-waves .tm-tick { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tm-band { fill: color-mix(in srgb, var(--c) calc(var(--shade-band) * 100%), var(--surface)); transition: fill var(--motion-fade) var(--ease-out); }
+.tm-edge { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: opacity var(--motion-fade) var(--ease-out); }
+/* The month's top artist is shaded as a hover shades a band. The others stay as they are: something is always lit
+   here, and dimming the rest for good would leave the graph washed out */
+.tm-waves .lit .tm-band { fill: color-mix(in srgb, var(--c) calc(var(--shade-hover) * 100%), var(--surface)); }
+/* (lighter than the period bar's dim: here the whole history is the picture) */
+.tm-dim { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--page) 40%, transparent); pointer-events: none; }
+.tm-dim.a { left: 0; border-radius: 7px 0 0 7px; }
+.tm-dim.b { right: 0; border-radius: 0 7px 7px 0; }
+.tm-win { position: absolute; top: -1px; bottom: -1px; border-top: 2px solid var(--text-primary); border-bottom: 2px solid var(--text-primary); pointer-events: none; }
+/* Its grips, as on the period bar's window */
+.tm-win::before, .tm-win::after { content: ""; position: absolute; top: -1px; bottom: -1px; width: 4px; border-radius: 2px; background: var(--text-primary); }
+.tm-win::before { left: -2px; }
+.tm-win::after { right: -2px; }
+.tm-win, .tm-dim { transition: left var(--motion-chase) var(--ease-out), right var(--motion-chase) var(--ease-out), width var(--motion-chase) var(--ease-out); }
+.tm-years { position: relative; height: 24px; font: 12px/1 var(--mono); color: var(--text-muted); }
+.tm-years span { position: absolute; top: 7px; padding-left: 5px; }
 .tm-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 16px 48px; margin-top: 28px; }
 .tm-stat { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tm-num, .tm-artist { font-size: clamp(30px, 4.6vw, 48px); font-weight: 650; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 /* The artist names crossfade: each sits in the same grid cell, the newest on top */
 .tm-artist { display: grid; min-width: 0; }
-.tm-artist span { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 0.08em; }
+.tm-artist > span { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 0.08em; }
+/* A colored artist's swatch, as on the page's chips */
+.tm-swatch { display: inline-block; width: 0.42em; height: 0.42em; margin: 0 0.24em 0.12em 0; border-radius: 3px; vertical-align: middle; }
 .tm-small { font-size: 14px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .tm-explore { padding: 12px 20px; font-size: 15px; font-weight: 600; border-radius: 10px; white-space: nowrap; transition: background var(--motion-fade) var(--ease-out); }
 .tm-explore:hover { background: color-mix(in srgb, var(--accent) 85%, var(--text-primary)); }
@@ -279,15 +290,14 @@ button.ghost:hover { background: var(--border); }
 .sample-row button { font-size: 14px; padding: 8px 14px; }
 @media (max-width: 700px) {
   .landing { padding-top: 3vh; }
-  .tm-strip { height: 120px; margin-top: 32px; }
+  .tm-strip { height: 130px; margin-top: 32px; }
   .tm-readout { grid-template-columns: auto minmax(0, 1fr); gap: 20px 28px; }
   .tm-explore { grid-column: 1 / -1; justify-self: start; }
   .tm-years span:nth-child(even) { visibility: hidden; }
-  .tm-bars i, .tm-pick i { border-inline-width: 0.5px; }
   .yours { margin-top: 72px; }
   .steps li { font-size: 15px; }
 }
-@media (prefers-reduced-motion: reduce) { .tm-pick, .tm-pick i, .tm-bars i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tm-win, .tm-dim, .tm-band, .tm-edge { transition: none; } }
 
 .status { min-height: 1.5em; text-align: center; color: var(--text-secondary); }
 .status.error { color: var(--series-8); }

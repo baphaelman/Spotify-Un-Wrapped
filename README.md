@@ -15,7 +15,7 @@ Spotify Wrapped is interesting but shallow. Turns out if you have Premium, you c
 
 It's all about music: podcasts and audiobooks aren't in the graphs, but the page tells you how many hours of them your files had.
 
-The first page opens on my own history, one bar per month: drag through it to see how much I listened and who I played most, and *Explore this month* opens the whole page on that month. Sharing an anonymous summary with the community is offered later, on the Community tab, once your files are in.
+The first page opens on my own history: my top artists over the years, drawn like the timeline at the top of the page, with a month-wide window to drag through it and see how much I listened and who I played most that month, and *Explore this month* opens the whole page on that month. Sharing an anonymous summary with the community is offered later, on the Community tab, once your files are in.
 
 ![The landing page](docs/images/landing.png)
 

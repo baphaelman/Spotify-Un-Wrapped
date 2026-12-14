@@ -129,11 +129,13 @@
         <p class="tm-eyebrow"><span>Sample history</span><span id="tm-span"></span></p>
         <h1 class="tm-title">Who was <em>I</em> in<br><span id="tm-when"></span>?</h1>
         <p class="tm-lede">Drag through my listening, month by month.</p>
-        <!-- One bar per month, its height the hours. The picked month is a bar that glides from month to month, its
-             top artist's share in full color. A slider for keys and screen readers too -->
+        <!-- The period bar's timeline in small: my top artists' hours stacked, everyone else in gray on top, with a
+             month-wide window that glides to the month picked. A slider for keys and screen readers too -->
         <div id="tm-strip" class="tm-strip" role="slider" tabindex="0" aria-label="Month of my listening">
-          <div class="tm-bars" aria-hidden="true"></div>
-          <div class="tm-pick" aria-hidden="true"><i class="tm-pick-all"></i><i class="tm-pick-top"></i></div>
+          <svg class="tm-waves" aria-hidden="true" preserveAspectRatio="none"></svg>
+          <div class="tm-dim a" aria-hidden="true"></div>
+          <div class="tm-dim b" aria-hidden="true"></div>
+          <div class="tm-win" aria-hidden="true"></div>
         </div>
         <div class="tm-years" aria-hidden="true"></div>
         <div class="tm-readout">
