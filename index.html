@@ -128,10 +128,18 @@
       <div id="time-machine" class="tm">
         <p class="tm-eyebrow"><span>Sample history</span><span id="tm-span"></span></p>
         <h1 class="tm-title">Who was <em>I</em> in<br><span id="tm-when"></span>?</h1>
-        <p class="tm-lede">Drag through my listening, month by month.</p>
-        <!-- The period bar's timeline in small: my top artists' hours stacked, everyone else in gray on top, with a
-             month-wide window that glides to the month picked. A slider for keys and screen readers too -->
-        <div id="tm-strip" class="tm-strip" role="slider" tabindex="0" aria-label="Month of my listening">
+        <div class="tm-controls">
+          <p class="tm-lede">Drag through my listening, <span class="tm-by">month by month</span>.</p>
+          <!-- How long a stretch the window takes: the period bar's presets, in words (landing.js) -->
+          <div id="tm-kinds" class="segmented solid tm-kinds" role="group" aria-label="Look at a">
+            <button type="button" data-kind="month" aria-pressed="true">Month</button>
+            <button type="button" data-kind="season" aria-pressed="false">Season</button>
+            <button type="button" data-kind="year" aria-pressed="false">Year</button>
+          </div>
+        </div>
+        <!-- The period bar's timeline in small: my top artists' shares stacked, with a window that glides to the month,
+             season or year picked. A slider for keys and screen readers too -->
+        <div id="tm-strip" class="tm-strip" role="slider" tabindex="0" aria-label="Stretch of my listening">
           <svg class="tm-waves" aria-hidden="true" preserveAspectRatio="none"></svg>
           <div class="tm-dim a" aria-hidden="true"></div>
           <div class="tm-dim b" aria-hidden="true"></div>
@@ -141,13 +149,13 @@
         <div class="tm-readout">
           <div class="tm-stat">
             <b id="tm-hours" class="tm-num"></b>
-            <span class="tm-small">hours that month</span>
+            <span class="tm-small">hours that <span class="tm-kind">month</span></span>
           </div>
           <div class="tm-stat tm-stat-artist">
             <strong id="tm-artist" class="tm-artist"></strong>
             <span class="tm-small">most played · <span id="tm-artist-hours"></span> hours</span>
           </div>
-          <button id="tm-explore" class="primary tm-explore" type="button">Explore this month →</button>
+          <button id="tm-explore" class="primary tm-explore" type="button">Explore this <span class="tm-kind">month</span> →</button>
         </div>
       </div>
 

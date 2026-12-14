@@ -1,44 +1,60 @@
 // The landing page's Time Machine: the author's sample history (months.js, made by dev/make_months.py) as the period
 // bar's timeline in small, my top 10 artists' shares of what the ten played stacked in their colors, dragged or keyed
-// through a month at a time to see that month's hours and top artist. A month-wide window glides to the month
-// picked (CSS, on the chase tier: each move cut short by the next), that month's top artist's band lights if they
-// have one, the hours count to the new month's and the artist's name crossfades. "Explore this month" opens the sample on that month, on "Inside your top…".
+// through a month, season or year at a time (the presets above it) to see that stretch's hours and top artist. A window
+// glides to the stretch picked (CSS, on the chase tier: each move cut short by the next; a new length grows or shrinks
+// it on the morph tier), the top artist's band is shaded if they have one, the hours count to the new stretch's and the
+// artist's name crossfades. "Explore this …" opens the sample on that stretch, on "Inside your top…".
 // The sample starts downloading as soon as the visitor touches the strip, so it opens without a wait. Behind it all,
 // strings.js's strings, plucked by the pointer.
-import { MONTHS, WAVES } from "./months.js";
+import { PERIODS, WAVES } from "./months.js";
 import { startStrings } from "./strings.js";
-import { CHASE_MS, EASE_OUT, dur, tweenNumber } from "./motion.js";
+import { CHASE_MS, MORPH_MS, EASE_OUT, dur, tweenNumber } from "./motion.js";
 import { prefetchSample } from "./sample.js";
 
 const $ = (id) => document.getElementById(id);
-const N = MONTHS.length;
 const SVG = "http://www.w3.org/2000/svg";
 const DAY = 864e5;
 const T0 = Date.parse(WAVES.start + "T00:00:00Z");
 const D = WAVES.days;
-// Each month's first day, and the day after the last (days from WAVES.start)
-const EDGES = [...MONTHS.map(([m]) => (Date.parse(m + "-01T00:00:00Z") - T0) / DAY), D];
-const monthAt = (day) => {
-  let i = 0;
-  while (i < N - 1 && EDGES[i + 1] <= day) i++;
-  return i;
-};
+const dayOf = (iso) => (Date.parse(iso + "T00:00:00Z") - T0) / DAY;
 // An artist's color: their rank among the graph's artists
 const slotOf = (name) => WAVES.artists.indexOf(name);
-const START = Math.max(0, MONTHS.findIndex((r) => r[0] === "2021-09"));
-const label = (m, month = "long") => new Date(m + "-15T12:00:00Z").toLocaleDateString("en-US", { month, year: "numeric", timeZone: "UTC" });
 const hours = (h) => Math.round(h).toLocaleString();
+const utc = (iso, opts) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+const SEASON = { 12: "winter", 3: "spring", 6: "summer", 9: "fall" };
+// A stretch's name, from its first day: "September 2021", "fall 2021", "winter 2021–22", "2021"
+const NAME = {
+  month: (from) => utc(from, { month: "long", year: "numeric" }),
+  season: (from) => {
+    const y = +from.slice(0, 4), m = +from.slice(5, 7);
+    return `${SEASON[m]} ${m === 12 ? `${y}–${String(y + 1).slice(2)}` : y}`;
+  },
+  year: (from) => from.slice(0, 4),
+};
+const BY = { month: "month by month", season: "season by season", year: "year by year" };
+const STEPS = { month: 12, season: 4, year: 1 }; // Page Up / Page Down: a year
 
+let kind = "month";
+let rows = PERIODS.month;
 let at = -1;
 let shownName = null;
-
+// The middle of the last stretch picked by hand: a new length picks the stretch of it there, so going from a month to
+// its year and back comes back to that month
+let anchor = 0;
+// Where each stretch starts and ends on the graph (days from WAVES.start, the day after the last), kept inside it
+const span = (row) => [Math.max(0, dayOf(row[0])), Math.min(D, dayOf(row[1]) + 1)];
+const rowAt = (day) => {
+  const i = rows.findIndex((r) => span(r)[1] > day);
+  return i < 0 ? rows.length - 1 : i;
+};
 
 // The artist's name (with their swatch, if the graph has them): the new one fades in over the old, which fades out
 // from wherever it had got to
-function setArtist(name) {
+function setArtist(name, ms) {
   if (name === shownName) return;
   shownName = name;
-  const box = $("tm-artist"), ms = dur(CHASE_MS);
+  const box = $("tm-artist");
+  ms = dur(ms);
   for (const old of [...box.children]) {
     if (old._leaving) continue;
     old._leaving = true;
@@ -63,28 +79,48 @@ function setArtist(name) {
   if (ms) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE_OUT.css });
 }
 
-function pick(i) {
-  i = Math.max(0, Math.min(N - 1, i));
+// Picks stretch i of the current length; ms: how long its numbers and name take to change
+function pick(i, ms = CHASE_MS, byHand = true) {
+  i = Math.max(0, Math.min(rows.length - 1, i));
   if (i === at) return;
-  const first = at < 0;
+  const first = at === -1;
   at = i;
-  const [m, h, artist, ah] = MONTHS[i];
-  $("tm-when").textContent = label(m);
+  if (byHand) anchor = span(rows[i]).reduce((a, b) => a + b) / 2;
+  const [from, , h, artist, ah] = rows[i];
+  const name = NAME[kind](from);
+  $("tm-when").textContent = name;
   const strip = $("tm-strip");
+  strip.setAttribute("aria-valuemax", rows.length - 1);
   strip.setAttribute("aria-valuenow", i);
-  strip.setAttribute("aria-valuetext", `${label(m)}: ${hours(h)} hours, most played ${artist}`);
-  const lo = (100 * EDGES[i]) / D, hi = (100 * EDGES[i + 1]) / D;
+  strip.setAttribute("aria-valuetext", `${name}: ${hours(h)} hours, most played ${artist}`);
+  const [lo, hi] = span(rows[i]).map((d) => (100 * d) / D);
   strip.querySelector(".tm-win").style.left = `${lo}%`;
   strip.querySelector(".tm-win").style.width = `${hi - lo}%`;
   strip.querySelector(".tm-dim.a").style.width = `${lo}%`;
   strip.querySelector(".tm-dim.b").style.width = `${100 - hi}%`;
-  const svg = strip.querySelector(".tm-waves"), slot = slotOf(artist);
-  svg.classList.toggle("has-lit", slot >= 0);
-  svg.querySelectorAll("g").forEach((g, k) => g.classList.toggle("lit", k === slot));
-  const ms = first ? 0 : CHASE_MS;
+  const slot = slotOf(artist);
+  strip.querySelectorAll(".tm-waves g").forEach((g, k) => g.classList.toggle("lit", k === slot));
+  if (first) ms = 0;
   tweenNumber($("tm-hours"), h, { ms, format: hours });
   tweenNumber($("tm-artist-hours"), ah, { ms, format: hours });
-  setArtist(artist);
+  setArtist(artist, ms);
+}
+
+// A new length: the stretch of it around the anchor, the window growing or shrinking to it
+let resizeTimer = 0;
+function setKind(next) {
+  if (next === kind) return;
+  kind = next;
+  rows = PERIODS[kind];
+  for (const b of $("tm-kinds").children) b.setAttribute("aria-pressed", b.dataset.kind === kind);
+  for (const el of $("time-machine").querySelectorAll(".tm-kind")) el.textContent = kind;
+  $("time-machine").querySelector(".tm-by").textContent = BY[kind];
+  const strip = $("tm-strip");
+  strip.classList.add("resizing");
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => strip.classList.remove("resizing"), dur(MORPH_MS));
+  at = -2; // (so the same index still counts as a new pick)
+  pick(rowAt(anchor), MORPH_MS, false);
 }
 
 // The graph, drawn once in days across and shares up (stretched to fit, the lines kept thin), as the period bar's
@@ -132,30 +168,30 @@ function drawWaves(svg) {
     el("path", { class: "tm-band", d: `M${line(top)}L${back}Z` }, g);
     el("path", { class: "tm-edge", d: `M${line(top)}` }, g);
   });
-  for (const [i, [m]] of MONTHS.entries()) if (m.endsWith("-01")) el("line", { class: "tm-tick", x1: EDGES[i], x2: EDGES[i], y1: 0, y2: H });
+  for (const [from] of PERIODS.year) if (dayOf(from) > 0) el("line", { class: "tm-tick", x1: dayOf(from), x2: dayOf(from), y1: 0, y2: H });
 }
 
 export function setupLanding({ explore }) {
   const strip = $("tm-strip");
   drawWaves(strip.querySelector(".tm-waves"));
   strip.setAttribute("aria-valuemin", 0);
-  strip.setAttribute("aria-valuemax", N - 1);
-  $("tm-span").textContent = `${label(MONTHS[0][0], "short")} — ${label(MONTHS[N - 1][0], "short")}`;
+  const months = PERIODS.month;
+  $("tm-span").textContent = `${utc(months[0][0], { month: "short", year: "numeric" })} — ${utc(months.at(-1)[0], { month: "short", year: "numeric" })}`;
   // A year's label at its January
-  $("time-machine").querySelector(".tm-years").replaceChildren(...MONTHS.flatMap(([m], i) => {
-    if (!m.endsWith("-01")) return [];
+  $("time-machine").querySelector(".tm-years").replaceChildren(...PERIODS.year.flatMap(([from]) => {
+    if (dayOf(from) <= 0) return [];
     const s = document.createElement("span");
-    s.style.left = `${(100 * EDGES[i]) / D}%`;
-    s.textContent = m.slice(0, 4);
+    s.style.left = `${(100 * dayOf(from)) / D}%`;
+    s.textContent = from.slice(0, 4);
     return [s];
   }));
-  pick(START);
+  pick(Math.max(0, rows.findIndex((r) => r[0] === "2021-09-01")));
   startStrings($("landing"));
 
   // The page's own pointer: a press picks the month under it, and a sideways drag carries on picking
   const at_ = (e) => {
     const r = strip.getBoundingClientRect();
-    return monthAt(((e.clientX - r.left) / r.width) * D);
+    return rowAt(((e.clientX - r.left) / r.width) * D);
   };
   strip.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
@@ -165,8 +201,8 @@ export function setupLanding({ explore }) {
   });
   strip.addEventListener("pointermove", (e) => { if (strip.hasPointerCapture(e.pointerId)) pick(at_(e)); });
   strip.addEventListener("keydown", (e) => {
-    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -12, PageUp: 12 }[e.key];
-    const to = e.key === "Home" ? 0 : e.key === "End" ? N - 1 : step != null ? at + step : null;
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -STEPS[kind], PageUp: STEPS[kind] }[e.key];
+    const to = e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : step != null ? at + step : null;
     if (to == null) return;
     e.preventDefault();
     prefetchSample();
@@ -175,8 +211,11 @@ export function setupLanding({ explore }) {
   // (about to open it: start the download)
   for (const b of [$("tm-explore"), $("sample-open")]) b.addEventListener("pointerenter", prefetchSample);
 
-  $("tm-explore").addEventListener("click", () => {
-    const m = MONTHS[at][0], [y, mo] = m.split("-").map(Number);
-    explore(`${m}-01`, `${m}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, "0")}`);
+  $("tm-kinds").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-kind]");
+    if (!b) return;
+    prefetchSample();
+    setKind(b.dataset.kind);
   });
+  $("tm-explore").addEventListener("click", () => explore(rows[at][0], rows[at][1]));
 }

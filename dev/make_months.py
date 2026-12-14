@@ -4,7 +4,9 @@
 Re-run it whenever the sample changes. Days and months are UTC. It starts where the listening really begins: the
 first month from which no month falls under START_HOURS.
 
-MONTHS, one row per month: [month "YYYY-MM", hours that month, top artist, that artist's hours].
+PERIODS, the periods the Time Machine steps through, by length: { month: rows, season: rows, year: rows }, each row
+[first day "YYYY-MM-DD", last day, hours, top artist, that artist's hours]. Seasons are the meteorological ones
+(winter is December to February). The first and last season and year count only the listening inside the span.
 WAVES, the graph: the top ARTISTS of the whole span, as hours per week (in tenths), smoothed over days (a Gaussian,
 SIGMA_DAYS) and taken every STEP_DAYS from `start`. The page stacks them as shares, as the period bar's timeline does:
   { start: "YYYY-MM-DD", days, step, artists: [names, top first], hours: [[per sample] per artist] }
@@ -13,7 +15,7 @@ SIGMA_DAYS) and taken every STEP_DAYS from `start`. The page stacks them as shar
 """
 import gzip, json, math
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,10 +46,23 @@ while f"{y}-{mo:02d}" <= last:
     y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
 start = next(i for i in range(len(months)) if all(hours[m] >= START_HOURS for m in months[i:]))
 
-rows = []
-for m in months[start:]:
-    a, h = max(by_artist[m].items(), key=lambda x: x[1])
-    rows.append([m, round(hours[m], 1), d["artists"][a], round(h, 1)])
+# The periods: every month, season and year that meets the span, with what was played in it inside the span
+def add_months(dt, n):
+    k = dt.year * 12 + dt.month - 1 + n
+    return date(k // 12, k % 12 + 1, 1)
+def periods_of(begin, months_each):
+    out, at = [], begin
+    while at < last:
+        end = add_months(at, months_each)
+        per = defaultdict(float)
+        for day, hs in daily.items():
+            if max(at, first) <= day < min(end, last):
+                for a, h in hs.items():
+                    per[a] += h
+        a, h = max(per.items(), key=lambda x: x[1])
+        out.append([at.isoformat(), (end - timedelta(days=1)).isoformat(), round(sum(per.values()), 1), d["artists"][a], round(h, 1)])
+        at = end
+    return out
 
 # The graph: each day's hours for the span's top artists and everyone else, smoothed, every STEP_DAYS
 y, mo = map(int, months[start].split("-"))
@@ -81,15 +96,20 @@ def smooth(vals, at):
 at = list(range(0, span, STEP_DAYS))
 if at[-1] != span - 1:
     at.append(span - 1)
+periods = {
+    "month": periods_of(first, 1),
+    "season": periods_of(add_months(first, -((first.month % 12) % 3)), 3),  # (a season starts in March, June, September or December)
+    "year": periods_of(date(first.year, 1, 1), 12),
+}
 waves = {"start": first.isoformat(), "days": span, "step": STEP_DAYS, "artists": [d["artists"][a] for a in top],
          "hours": [[round(smooth(vals, i) * 70) for i in at] for vals in series]}
 
 out = ROOT / "js/months.js"
 out.write_text(
     "// Made by dev/make_months.py from sample/history.json.gz: don't edit by hand (the format is in the script).\n"
-    "// The landing page's Time Machine (landing.js): [month, hours, top artist, their hours], UTC\n"
-    "export const MONTHS = " + json.dumps(rows, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    "// The landing page's Time Machine (landing.js): by length, [first day, last day, hours, top artist, their hours], UTC\n"
+    "export const PERIODS = " + json.dumps(periods, ensure_ascii=False, separators=(",", ":")) + ";\n"
     "// Its graph: the top artists' hours per week (tenths), smoothed\n"
     "export const WAVES = " + json.dumps(waves, ensure_ascii=False, separators=(",", ":")) + ";\n")
-print(f"{len(rows)} months, {rows[0][0]} to {rows[-1][0]}, {len(at)} graph points -> {out.relative_to(ROOT)} "
+print(f"{len(periods['month'])} months, {len(periods['season'])} seasons, {len(periods['year'])} years, {len(at)} graph points -> {out.relative_to(ROOT)} "
       f"({out.stat().st_size / 1e3:.1f} KB)")
