@@ -16,7 +16,6 @@ import { dur, GROW_MS } from "./motion.js";
 
 const W = 1080, HEIGHT = { story: 1920, square: 1080 };
 const PICTURE_WAIT_MS = 4000; // a picture not found by then isn't waited for: the line takes its place
-const SITE = "Spotify (Un)Wrapped";
 const ONE = { artist: "artist", album: "album", track: "song", genre: "genre" };
 
 const dialog = $("card-dialog"), canvas = $("card-canvas"), about = $("card-about"), sizes = $("card-size");
@@ -104,13 +103,21 @@ async function pictureOf(desc) {
   return img.decode().then(() => img, () => null);
 }
 
-let logo = null;
-const logoImage = () => (logo ??= new Promise((resolve) => {
-  const img = new Image();
-  img.onload = () => resolve(img);
-  img.onerror = () => resolve(null);
-  img.src = "img/logo-dark.svg"; // (the poster is always dark)
-}));
+// The mark for now: the logo study's "One big inset" (a green sticker peeled down over itself, one rounded cut in
+// what's left), its cut the poster's own colour. (Not the site's logo yet, so it's drawn here rather than from img/)
+const MARK = (bg) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><clipPath id="k"><rect x="0" y="37" width="100" height="100"/></clipPath></defs>
+<g transform="translate(50 50) scale(1.105) translate(-50 -62.5)"><g clip-path="url(#k)"><circle cx="50" cy="50" r="38" fill="#1DB954"/>
+<path d="M27 79.3 Q50 65.5 73 79.3" stroke="${bg}" stroke-width="7.5" fill="none" stroke-linecap="round"/><circle cx="50" cy="24" r="38" fill="#c4f2d3"/></g></g></svg>`;
+const logos = new Map();
+const logoImage = (bg) => {
+  if (!logos.has(bg)) logos.set(bg, new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(MARK(bg));
+  }));
+  return logos.get(bg);
+};
 
 // ---------- Drawing ----------
 
@@ -199,7 +206,7 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
 // the name, and its hours set flush right (the key ranks by hours, a song card's number is plays). The picked item bold and bright, the rest a step back
 function key(g, s, x, top, width, cols, rowH, k, c) {
   const items = s.rows.map((_, b) => b).sort((a, b) => s.hours[b] - s.hours[a]);
-  const per = Math.ceil(items.length / cols), gutter = 48 * k, colW = (width - gutter * (cols - 1)) / cols;
+  const per = Math.ceil(items.length / cols), gutter = 96 * k, colW = (width - gutter * (cols - 1)) / cols;
   const name = Math.round(30 * k), small = Math.round(25 * k);
   g.textBaseline = "alphabetic";
   items.forEach((b, i) => {
@@ -276,7 +283,7 @@ async function draw(d, size, img) {
 
   // ----- the foot and the key, from the bottom up -----
   const n = d.stream.rows.length, cols = sq || n > 5 ? 2 : 1, rowH = 50 * k, keyH = Math.ceil(n / cols) * rowH;
-  const footSize = Math.round(26 * k), footBase = H - M + footSize * 0.2;
+  const footSize = Math.round(24 * k), footBase = H - M + footSize * 0.2;
   const ruleY = footBase - footSize * 0.74 - 32 * k;
   const keyTop = ruleY - 28 * k - keyH;
   let streamBottom = keyTop - (sq ? 36 : 56) * k;
@@ -367,12 +374,17 @@ async function draw(d, size, img) {
   // ----- the foot: a hairline, then the logo and the site's name -----
   g.fillStyle = alpha(c.ink, 0.14);
   g.fillRect(M, Math.round(ruleY), W - 2 * M, Math.max(1, Math.round(1.5 * k)));
-  const lg = await logoImage(), ls = Math.round(38 * k);
-  if (lg) g.drawImage(lg, M, footBase - footSize * 0.37 - ls / 2, ls, ls);
-  g.fillStyle = c.ink2;
-  g.font = `600 ${footSize}px ${c.sans}`;
-  track(0);
-  g.fillText(SITE, M + (lg ? ls + 14 * k : 0), footBase);
+  // (the name quiet, like a credit: regular weight, '(Un)' a step dimmer)
+  const lg = await logoImage(c.bg), ls = Math.round(36 * k);
+  if (lg) g.drawImage(lg, M, footBase - footSize * 0.36 - ls / 2, ls, ls);
+  g.font = `500 ${footSize}px ${c.sans}`;
+  track(footSize * 0.01);
+  let fx = M + (lg ? ls + 14 * k : 0);
+  for (const [part, tone] of [["Spotify ", c.ink2], ["(Un)", alpha(c.ink2, 0.6)], ["Wrapped", c.ink2]]) {
+    g.fillStyle = tone;
+    g.fillText(part, fx, footBase);
+    fx += g.measureText(part).width;
+  }
   return out;
 }
 
