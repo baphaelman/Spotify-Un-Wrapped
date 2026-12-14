@@ -340,5 +340,6 @@ export function setupLanding({ explore }) {
     prefetchSample();
     setKind(b.dataset.kind);
   });
-  $("tm-explore").addEventListener("click", () => explore(rows[at][0], rows[at][1]));
+  // (with the stretch's top artist pinned)
+  $("tm-explore").addEventListener("click", () => explore(rows[at][0], rows[at][1], rows[at][3]));
 }

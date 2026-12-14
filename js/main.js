@@ -120,11 +120,12 @@ async function openSample() {
 }
 $("sample-open").addEventListener("click", openSample);
 // The Time Machine's "Explore this month": the sample on that month, on "Inside your top…", as the address
-// ?sample&from=…&to=…#inside would open it, without a reload
-// It lands inside a graph, so "‹ All graphs" rings twice to show the way out
+// ?sample&from=…&to=…&pin=…#inside would open it, without a reload,
+// with that stretch's top artist pinned. It lands inside a graph, so "‹ All graphs" rings twice to show the way out
 setupLanding({
-  async explore(from, to) {
-    history.replaceState(history.state, "", `${location.pathname}?sample&from=${from}&to=${to}#inside`);
+  async explore(from, to, artist) {
+    const q = new URLSearchParams({ from, to, pin: artist });
+    history.replaceState(history.state, "", `${location.pathname}?sample&${q}#inside`);
     openFromHash();
     await openSample();
     const back = document.querySelector(".gal-back");
