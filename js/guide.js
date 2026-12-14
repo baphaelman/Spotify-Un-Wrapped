@@ -12,7 +12,7 @@ function placeHelp() {
   const panel = $("help-panel");
   if (panel.hidden) return;
   const bar = document.querySelector(".period-bar");
-  const button = $("controls-button").getBoundingClientRect();
+  const button = $("help-button").getBoundingClientRect();
   const top = (bar && !$("dashboard").hidden ? bar.getBoundingClientRect().bottom : button.bottom) + 8;
   panel.style.top = `${top}px`;
   panel.style.right = `${document.documentElement.clientWidth - button.right}px`;
@@ -161,6 +161,7 @@ addEventListener("scroll", ringOff, { passive: true });
 
 export function openHelp() {
   $("help-panel").hidden = false;
+  $("help-button").setAttribute("aria-expanded", "true");
   placeHelp();
   watchGuide(true);
 }
@@ -168,13 +169,14 @@ export function openHelp() {
 export function closeHelp(refocus = false) {
   if ($("help-panel").hidden) return;
   $("help-panel").hidden = true;
+  $("help-button").setAttribute("aria-expanded", "false");
   watchGuide(false);
-  if (refocus) $("controls-button").focus();
+  if (refocus) $("help-button").focus();
 }
 
-$("help-open").addEventListener("click", () => openHelp());
+$("help-button").addEventListener("click", () => ($("help-panel").hidden ? openHelp() : closeHelp()));
 document.addEventListener("pointerdown", (e) => {
-  if (!e.target.closest(".help")) closeHelp();
+  if (!e.target.closest(".help, #help-button")) closeHelp();
 });
 $("help-panel").addEventListener("keydown", (e) => {
   if (e.key === "Escape") {

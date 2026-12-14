@@ -19,8 +19,10 @@ const PICTURE_WAIT_MS = 4000; // a picture not found by then isn't waited for: t
 const ONE = { artist: "artist", album: "album", track: "song", genre: "genre" };
 
 const dialog = $("card-dialog"), canvas = $("card-canvas"), about = $("card-about"), sizes = $("card-size"), styles = $("card-style");
+const whole = $("card-whole"), mark = $("card-mark");
 const status = $("card-status");
-let pick = { name: null, size: "story", style: "lines" }; // name null: the whole period
+let pick = { name: null, whole: false, size: "story", style: "lines", mark: true }; // whole: the card is of the period
+try { pick.mark = localStorage.getItem("card-mark") !== "0"; } catch {} // name null: the whole period
 let drawn = null; // { blob promise, file name } of the poster on screen
 let ticket = 0;
 
@@ -321,7 +323,7 @@ function cover(g, img, w, h) {
 // the words), the words (eyebrow, name, the number with its unit over the window it counts), the stream, the ranked
 // key, and the logo under a hairline. The stream takes whatever room is left. One family, Inter: the name bold, the
 // number regular and large, everything else small
-async function draw(d, size, img) {
+async function draw(d, size, img, withMark = true) {
   const H = HEIGHT[size], sq = size === "square", k = sq ? 0.78 : 1, M = sq ? 72 : 88;
   const out = document.createElement("canvas");
   out.width = W;
@@ -361,7 +363,8 @@ async function draw(d, size, img) {
   const n = d.stream.rows.length, cols = sq || n > 5 ? 2 : 1, rowH = 50 * k, keyH = Math.ceil(n / cols) * rowH;
   const footSize = Math.round(24 * k), footBase = H - M + footSize * 0.2;
   const ruleY = footBase - footSize * 0.74 - 32 * k;
-  const keyTop = ruleY - 28 * k - keyH;
+  // (without the watermark the key sits on the bottom margin)
+  const keyTop = withMark ? ruleY - 28 * k - keyH : H - M - keyH + rowH * 0.38;
   let streamBottom = keyTop - (sq ? 36 : 56) * k;
 
   // ----- the picture and the words, from the top down -----
@@ -448,6 +451,7 @@ async function draw(d, size, img) {
   g.shadowBlur = 0;
 
   // ----- the foot: a hairline, then the logo and the site's name -----
+  if (!withMark) return out;
   g.fillStyle = alpha(c.ink, 0.14);
   g.fillRect(M, Math.round(ruleY), W - 2 * M, Math.max(1, Math.round(1.5 * k)));
   // (the name quiet, like a credit: regular weight, '(Un)' a step dimmer)
@@ -470,7 +474,7 @@ const fileName = (s) => `unwrapped-${String(s).toLowerCase().replace(/[^\p{L}\p{
 
 async function render(opening = false) {
   const mine = ++ticket;
-  const d = subject(pick.name);
+  const d = subject(pick.whole ? null : pick.name);
   if (opening) {
     // (the last poster opened is still on the canvas: hide it at once, so the sheet opens empty and the new one fades in)
     canvas.style.transition = "none";
@@ -486,7 +490,7 @@ async function render(opening = false) {
   ]);
   if (mine !== ticket) return;
   d.stream.style = pick.style;
-  const out = await draw(d, pick.size, img);
+  const out = await draw(d, pick.size, img, pick.mark);
   if (mine !== ticket) return;
   // The preview drawn at the size it shows (the browser's own shrinking of a big canvas makes fine lines shimmer and
   // look uneven); the saved picture is the full poster
@@ -510,22 +514,31 @@ function paintAbout() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "card-chip";
-    b.setAttribute("aria-pressed", String(pick.name === name));
+    b.dataset.name = name;
     const dot = document.createElement("i");
     dot.style.background = color;
     b.append(dot, document.createTextNode(text));
     b.addEventListener("click", () => {
-      if (pick.name === name) return;
+      if (!pick.whole && pick.name === name) return;
       pick.name = name;
-      for (const c of about.children) c.setAttribute("aria-pressed", String(c === b));
+      pick.whole = false;
+      paintPicks();
       render();
     });
     return b;
   };
-  about.replaceChildren(
-    chip(null, "The whole period", t.secondary),
-    ...names.map((n) => chip(n, keyed.title?.get(n) ?? n, t.series[state.colorSlots.get(n)])),
-  );
+  about.replaceChildren(...names.map((n) => chip(n, keyed.title?.get(n) ?? n, t.series[state.colorSlots.get(n)])));
+  whole.querySelector('[data-whole="0"]').textContent = `One ${ONE[state.dim]}`;
+  paintPicks();
+}
+// The sheet's pressed buttons, as the pick stands
+function paintPicks() {
+  for (const c of about.children) c.setAttribute("aria-pressed", String(!pick.whole && c.dataset.name === pick.name));
+  about.classList.toggle("idle", pick.whole);
+  for (const b of whole.querySelectorAll("button")) b.setAttribute("aria-pressed", String((b.dataset.whole === "1") === pick.whole));
+  for (const b of sizes.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.size === pick.size));
+  for (const b of styles.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.style === pick.style));
+  mark.setAttribute("aria-checked", String(pick.mark));
 }
 
 // Opens the sheet on `name`, else the first pin, else the period's top item
@@ -533,12 +546,29 @@ export function openCardMaker(name) {
   const ranked = [...rangeTotals().items].sort((a, b) => b[1].hours - a[1].hours);
   const shown = new Set(state.mixArgs?.[0] ?? []);
   pick.name = name ?? state.pinned.find((n) => shown.has(n)) ?? ranked[0]?.[0] ?? null;
+  pick.whole = pick.name === null;
   status.textContent = "";
   paintAbout();
-  for (const b of sizes.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.size === pick.size));
   render(true);
   dialog.showModal();
 }
+
+for (const b of whole.querySelectorAll("button")) {
+  b.addEventListener("click", () => {
+    const w = b.dataset.whole === "1";
+    if (pick.whole === w || (!w && pick.name === null)) return;
+    pick.whole = w;
+    paintPicks();
+    render();
+  });
+}
+// The watermark: the hairline, the logo and the site's name under the key (remembered on this device)
+mark.addEventListener("click", () => {
+  pick.mark = !pick.mark;
+  try { localStorage.setItem("card-mark", pick.mark ? "1" : "0"); } catch {}
+  paintPicks();
+  render();
+});
 
 // (a draft: how the stream is drawn, to compare in the sheet before one is kept)
 for (const b of styles.querySelectorAll("button")) {
@@ -602,4 +632,3 @@ $("card-copy").addEventListener("click", async () => {
 $("card-close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }); // (the backdrop)
 dialog.addEventListener("close", () => { if (!dialog.open) ticket++; }); // (the event comes late: not if it was opened again since)
-$("card-button").addEventListener("click", () => openCardMaker());

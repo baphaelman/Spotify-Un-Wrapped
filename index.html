@@ -110,6 +110,10 @@
       <a id="github-link" href="https://github.com/baphaelman/Spotify-Un-Wrapped" target="_blank" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub">
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
       </a>
+      <!-- "How the page works" (guide.js): its panel is in .help above -->
+      <button id="help-button" class="ghost" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="help-panel" aria-label="How the page works" title="How the page works" hidden>
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M5.2 5.6a2.8 2.8 0 1 1 4.2 2.4c-.9.5-1.4 1.05-1.4 2.05" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="13.1" r="1.05" fill="currentColor"/></svg>
+      </button>
       <button id="theme-toggle" class="ghost" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
         <!-- A sun that a disc slides across into a moon; css/style.css turns it with the theme -->
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -225,15 +229,15 @@
         </div>
             <!-- Controls: the settings for the loaded data, sharing it with the community and forgetting it (main.js) -->
             <div class="controls">
-              <!-- A poster of an item or the period, to post (js/card.js) -->
-              <button id="card-button" class="ghost" type="button" aria-haspopup="dialog" aria-label="Make a card" title="Make a card" hidden>
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="3.25" y="1.25" width="9.5" height="13.5" rx="1.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 11.5 7.3 9.4l1.4 1 1.8-2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </button>
               <button id="controls-button" class="ghost" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="controls-panel" aria-label="Settings" title="Settings" hidden>
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.6 1h2.8l.4 1.9c.4.2.8.4 1.2.7l1.8-.7 1.4 2.4-1.4 1.3a5 5 0 0 1 0 1.4l1.4 1.3-1.4 2.4-1.8-.7c-.4.3-.8.5-1.2.7L9.4 15H6.6l-.4-1.9c-.4-.2-.8-.4-1.2-.7l-1.8.7-1.4-2.4 1.4-1.3a5 5 0 0 1 0-1.4L1.8 6.7l1.4-2.4 1.8.7c.4-.3.8-.5 1.2-.7L6.6 1ZM8 10.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z"/></svg>
               </button>
               <div id="controls-panel" class="controls-panel" role="dialog" aria-label="Settings" hidden>
-                <div class="controls-help"><button id="help-open" class="controls-item" type="button" aria-haspopup="dialog">How the page works</button></div>
+                <!-- Export: a share card of the period or an item (js/card.js) -->
+                <div id="controls-export" class="controls-export">
+                  <p class="controls-head">Export</p>
+                  <button id="card-open" class="controls-item" type="button" aria-haspopup="dialog">Make a share card…</button>
+                </div>
                 <div class="controls-data">
                   <p id="share-state" class="controls-note"></p>
                   <button id="share-toggle" class="controls-item" type="button" hidden>Share with community</button>
@@ -711,7 +715,12 @@
     <div class="card-body">
       <div class="card-stage"><canvas id="card-canvas" class="swapping" role="img" aria-label="The card"></canvas></div>
       <div class="card-side">
-        <div id="card-about" class="card-about" role="group" aria-label="What the card is about"></div>
+        <!-- What the card is about: the whole period, or one item picked below -->
+        <div id="card-whole" class="segmented card-size" role="group" aria-label="What the card is about">
+          <button type="button" data-whole="0" aria-pressed="true">One artist</button>
+          <button type="button" data-whole="1" aria-pressed="false">The whole period</button>
+        </div>
+        <div id="card-about" class="card-about" role="group" aria-label="Which one"></div>
         <!-- A draft: three ways to draw the stream, to compare before one is kept -->
         <div id="card-style" class="segmented card-size" role="group" aria-label="Stream style">
           <button type="button" data-style="lines" aria-pressed="true">Lines</button>
@@ -722,6 +731,9 @@
           <button type="button" data-size="story" aria-pressed="true">Story</button>
           <button type="button" data-size="square" aria-pressed="false">Square</button>
         </div>
+        <button id="card-mark" class="controls-item controls-switch card-mark" type="button" role="switch" aria-checked="true">
+          <span>Watermark</span><span class="switch" aria-hidden="true"></span>
+        </button>
         <div class="card-actions">
           <button id="card-share" class="primary" type="button" hidden>Share…</button>
           <button id="card-download" class="primary" type="button">Download</button>

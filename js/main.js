@@ -19,6 +19,7 @@ import { keyedPlays } from "./views.js";
 import "./theme.js"; // its controls wire themselves up
 import { openFromHash } from "./gallery.js"; // (first: it moves the graph cards into the gallery's tiles before anything draws)
 import { syncShare } from "./share.js"; // (after the gallery: its menu is in the gallery's header)
+import { openCardMaker } from "./card.js";
 import { paintThumbs, focusThumbs } from "./thumbs.js";
 import { periodZoom, renderRollingChart, brushMorph, paintBrush, paintClock, paintEvery, paintMonthly, paintDiscovery, FLOORS, renderMix, setBrushMorph, setBrushFocus, syncSplit } from "./rollingview.js";
 import { paintFocus, paintArtistKey, closeResults } from "./key.js";
@@ -209,9 +210,9 @@ function showView(view) {
   $("community").hidden = view !== "community";
   // The controls are about the loaded data, so there's nothing to show before an upload
   $("controls-button").hidden = !state.plays;
-  $("card-button").hidden = $("dashboard").hidden; // (a card is of the stats page's period)
+  $("controls-export").hidden = $("dashboard").hidden; // (a card is of the stats page's period)
   // The guide points at the stats page's controls
-  $("help-open").hidden = $("dashboard").hidden;
+  $("help-button").hidden = $("dashboard").hidden;
   // The cog rides in the sticky period bar on the stats page, and in the top bar elsewhere
   const bar = document.querySelector(".period-bar");
   const slot = $("dashboard").hidden ? $("github-link").parentElement : bar;
@@ -243,6 +244,10 @@ function closeControls(refocus = false) {
 }
 
 $("controls-button").addEventListener("click", () => ($("controls-panel").hidden ? openControls() : closeControls()));
+$("card-open").addEventListener("click", () => {
+  closeControls();
+  openCardMaker();
+});
 // Any choice closes the panel (its own handler runs as well)
 $("controls-panel").addEventListener("click", (e) => {
   if (e.target.closest(".controls-item:not([role=switch])")) closeControls(); // a switch stays to show what it did
