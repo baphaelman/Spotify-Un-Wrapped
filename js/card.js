@@ -58,7 +58,11 @@ function subject(name) {
   const ranked = [...rangeTotals().items].sort((a, b) => b[1].hours - a[1].hours);
   const label = presetLabel();
   const of = /^\d{4}$/.test(label) ? ` of ${label}` : label === "All time" ? " of all time" : "";
-  const dates = { from: fmtDay(lo), to: fmtDay(hi) };
+  // The dates in two lines, the dash ending the first: a period inside one year names the year once, under the days
+  const short = { month: "short", day: "numeric" }, y0 = dayToDate(lo).getFullYear(), y1 = dayToDate(hi).getFullYear();
+  const dates = y0 === y1
+    ? { from: `${fmtDay(lo, short)} – ${fmtDay(hi, short)}`, to: String(y0) }
+    : { from: `${fmtDay(lo)} –`, to: fmtDay(hi) };
   // The art: the key's items (the ones shown), the picked one among them
   const hidden = new Set(state.hidden);
   const names = (state.mixArgs?.[0] ?? []).filter((n) => n !== OTHER && !hidden.has(n) && state.colorSlots.has(n));
@@ -72,7 +76,6 @@ function subject(name) {
     lit: name === null ? -1 : names.indexOf(name),
   };
   if (name === null) {
-    const short = { month: "short", day: "numeric" };
     return {
       eyebrow: "My listening", name: of ? label : `${fmtDay(lo, short)} – ${fmtDay(hi, short)}`, sub: null,
       number: hoursNumber(ranked.reduce((s, [, e]) => s + e.hours, 0)), ...dates, cover: null, stream, file: "my-listening",
@@ -361,7 +364,7 @@ async function draw(d, size, img) {
   g.fillStyle = c.ink2;
   g.font = `400 ${Math.round(32 * k)}px ${c.mono}`;
   g.fillText(d.from, W - M, blockTop + sqNum);
-  g.fillText(`– ${d.to}`, W - M, blockTop + sqNum + dateLine);
+  g.fillText(d.to, W - M, blockTop + sqNum + dateLine);
 
   // the logo and the site's name, level with the key's last row
   const lg = await logoImage(), fy = blockTop + blockH - (listH >= blockH ? rowH / 2 : 22);
