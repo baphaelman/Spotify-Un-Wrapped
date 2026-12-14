@@ -100,6 +100,7 @@ function pick(i, ms = CHASE_MS, byHand = true) {
   strip.querySelector(".tm-dim.b").style.width = `${100 - hi}%`;
   const slot = slotOf(artist);
   strip.querySelectorAll(".tm-waves g").forEach((g, k) => g.classList.toggle("lit", k === slot));
+  $("time-machine").querySelectorAll(".tm-key .legend-item").forEach((c, k) => c.classList.toggle("lit", k === slot));
   if (first) ms = 0;
   tweenNumber($("tm-hours"), h, { ms, format: hours });
   tweenNumber($("tm-artist-hours"), ah, { ms, format: hours });
@@ -175,6 +176,22 @@ export function setupLanding({ explore }) {
   const strip = $("tm-strip");
   drawWaves(strip.querySelector(".tm-waves"));
   strip.setAttribute("aria-valuemin", 0);
+  // The key: a chip per artist in the graph; hovering one shades their band
+  const bands = strip.querySelectorAll(".tm-waves g");
+  $("time-machine").querySelector(".tm-key").replaceChildren(...WAVES.artists.map((name, k) => {
+    const chip = document.createElement("span");
+    chip.className = "legend-item";
+    chip.style.setProperty("--c", `var(--series-${k + 1})`);
+    const sw = document.createElement("span");
+    sw.className = "swatch";
+    const nm = document.createElement("span");
+    nm.className = "name";
+    nm.textContent = name;
+    chip.append(sw, nm);
+    chip.addEventListener("pointerenter", () => bands[k].classList.add("hover"));
+    chip.addEventListener("pointerleave", () => bands[k].classList.remove("hover"));
+    return chip;
+  }));
   const months = PERIODS.month;
   $("tm-span").textContent = `${utc(months[0][0], { month: "short", year: "numeric" })} — ${utc(months.at(-1)[0], { month: "short", year: "numeric" })}`;
   // A year's label at its January

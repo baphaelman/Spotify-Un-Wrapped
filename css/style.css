@@ -222,14 +222,22 @@ button.ghost:hover { background: var(--border); }
 .tm-title em { font-style: normal; }
 /* The month always starts the title's second line, so the title never rewraps under a drag */
 #tm-when { white-space: nowrap; }
-/* The lede, and the presets on its right just above the graph, as the period bar's sit above its timeline */
-.tm-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-top: 18px; }
-.tm-lede { margin: 0; font-size: 18px; color: var(--text-secondary); }
+.tm-lede { margin: 18px 0 0; font-size: 18px; color: var(--text-secondary); }
+/* The period bar in small: a band in --surface-2 holding a title with the presets, the timeline on --surface, the
+   years and the artist key */
+.tm-panel { margin-top: 28px; padding: 12px 16px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+.tm-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.tm-panel-title { font-size: 13px; color: var(--text-secondary); }
 .tm-kinds { flex: none; }
+.tm-key { margin-top: 6px; }
+.tm-key .legend-item { --tint: 12%; cursor: default; transition: background var(--motion-fade) var(--ease-out), border-color var(--motion-fade) var(--ease-out); }
+/* The stretch's top artist, and a hovered chip, wear the hover look: a light wash of their color */
+.tm-key .legend-item:is(.lit, :hover) { background: color-mix(in srgb, var(--c) var(--tint), transparent); }
+.tm-key .legend-item .swatch { background: var(--c); }
 /* The strip: the period bar's timeline in small (brush.js), each band a pale tint of its artist's color edged in the
    color, and a month-wide window that glides to the month picked, dimming the rest. pan-y: a finger dragging
    sideways picks months, one dragging up and down still scrolls the page */
-.tm-strip { position: relative; height: 170px; margin-top: 16px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; touch-action: pan-y; user-select: none; outline: none; }
+.tm-strip { position: relative; height: 160px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; touch-action: pan-y; user-select: none; outline: none; }
 .tm-strip:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .tm-waves { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
 .tm-waves .tm-tick { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -237,7 +245,7 @@ button.ghost:hover { background: var(--border); }
 .tm-edge { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: opacity var(--motion-fade) var(--ease-out); }
 /* The month's top artist is shaded as a hover shades a band. The others stay as they are: something is always lit
    here, and dimming the rest for good would leave the graph washed out */
-.tm-waves .lit .tm-band { fill: color-mix(in srgb, var(--c) calc(var(--shade-hover) * 100%), var(--surface)); }
+.tm-waves :is(.lit, .hover) .tm-band { fill: color-mix(in srgb, var(--c) calc(var(--shade-hover) * 100%), var(--surface)); }
 /* (lighter than the period bar's dim: here the whole history is the picture) */
 .tm-dim { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--page) 40%, transparent); pointer-events: none; }
 .tm-dim.a { left: 0; }
@@ -264,11 +272,16 @@ button.ghost:hover { background: var(--border); }
 .tm-explore { padding: 12px 20px; font-size: 15px; font-weight: 600; border-radius: 10px; white-space: nowrap; transition: background var(--motion-fade) var(--ease-out); }
 .tm-explore:hover { background: color-mix(in srgb, var(--accent) 85%, var(--text-primary)); }
 
+/* Arriving inside a graph from the landing page's "Explore this …": the way back out rings twice (main.js) */
+@keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); } }
+.gal-back.nudge { animation: nudge var(--motion-morph) var(--ease-in-out) 2; animation-delay: var(--motion-enter); }
+@media (prefers-reduced-motion: reduce) { .gal-back.nudge { animation: none; } }
+
 .yours { margin-top: 112px; }
-.yours-head { font-size: clamp(28px, 4.2vw, 42px); letter-spacing: -0.035em; font-weight: 650; }
+.yours-head { font-size: clamp(24px, 3vw, 32px); letter-spacing: -0.03em; font-weight: 650; }
 .steps { margin: 20px 0 28px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; }
-.steps li { display: flex; gap: 14px; align-items: baseline; font-size: 17px; color: var(--text-secondary); counter-increment: step; }
-.steps li::before { content: counter(step); flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-size: 14px; font-weight: 600; transform: translateY(-2px); }
+.steps li { display: flex; gap: 12px; align-items: baseline; font-size: 15px; color: var(--text-secondary); counter-increment: step; }
+.steps li::before { content: counter(step); flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-size: 13px; font-weight: 600; transform: translateY(-1px); }
 .steps em { color: var(--text-primary); font-style: normal; }
 
 .dropzone {
@@ -300,7 +313,8 @@ button.ghost:hover { background: var(--border); }
   .tm-explore { grid-column: 1 / -1; justify-self: start; }
   .tm-years span:nth-child(even) { visibility: hidden; }
   .yours { margin-top: 72px; }
-  .steps li { font-size: 15px; }
+  .tm-panel { padding: 10px 10px 12px; }
+  .tm-key .legend-item { font-size: 12px; padding: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .tm-win, .tm-dim, .tm-band, .tm-edge { transition: none; } }
 

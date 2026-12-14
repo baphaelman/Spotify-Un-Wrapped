@@ -121,11 +121,15 @@ async function openSample() {
 $("sample-open").addEventListener("click", openSample);
 // The Time Machine's "Explore this month": the sample on that month, on "Inside your top…", as the address
 // ?sample&from=…&to=…#inside would open it, without a reload
+// It lands inside a graph, so "‹ All graphs" rings twice to show the way out
 setupLanding({
-  explore(from, to) {
+  async explore(from, to) {
     history.replaceState(history.state, "", `${location.pathname}?sample&from=${from}&to=${to}#inside`);
     openFromHash();
-    openSample();
+    await openSample();
+    const back = document.querySelector(".gal-back");
+    back?.classList.add("nudge");
+    back?.addEventListener("animationend", () => back.classList.remove("nudge"), { once: true });
   },
 });
 
@@ -189,8 +193,14 @@ $("reset").addEventListener("click", async () => {
 
 // ---------- Views ----------
 
+// The page shown (the landing page, the stats or the community): a click that changes it starts at its top
+// (the page opens on the landing page)
+let shownPage = "landing";
 function showView(view) {
   state.view = view;
+  const page = view === "you" ? (state.plays ? "stats" : "landing") : view;
+  if (page !== shownPage) scrollTo({ top: 0, behavior: "instant" });
+  shownPage = page;
   $("tab-you").classList.toggle("active", view === "you");
   $("tab-community").classList.toggle("active", view === "community");
   $("landing").hidden = !(view === "you" && !state.plays);

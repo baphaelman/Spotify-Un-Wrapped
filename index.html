@@ -128,24 +128,30 @@
       <div id="time-machine" class="tm">
         <p class="tm-eyebrow"><span>Sample history</span><span id="tm-span"></span></p>
         <h1 class="tm-title">Who was <em>I</em> in<br><span id="tm-when"></span>?</h1>
-        <div class="tm-controls">
-          <p class="tm-lede">Drag through my listening, <span class="tm-by">month by month</span>.</p>
-          <!-- How long a stretch the window takes: the period bar's presets, in words (landing.js) -->
-          <div id="tm-kinds" class="segmented solid tm-kinds" role="group" aria-label="Look at a">
-            <button type="button" data-kind="month" aria-pressed="true">Month</button>
-            <button type="button" data-kind="season" aria-pressed="false">Season</button>
-            <button type="button" data-kind="year" aria-pressed="false">Year</button>
+        <p class="tm-lede">Drag through my listening, <span class="tm-by">month by month</span>.</p>
+        <!-- The period bar in small, on its own band: a title and the presets, the timeline, and the artist key -->
+        <div class="tm-panel">
+          <div class="tm-panel-head">
+            <span class="tm-panel-title">My top 10 artists, by share of listening</span>
+            <!-- How long a stretch the window takes: the period bar's presets, in words (landing.js) -->
+            <div id="tm-kinds" class="segmented solid tm-kinds" role="group" aria-label="Look at a">
+              <button type="button" data-kind="month" aria-pressed="true">Month</button>
+              <button type="button" data-kind="season" aria-pressed="false">Season</button>
+              <button type="button" data-kind="year" aria-pressed="false">Year</button>
+            </div>
           </div>
+          <!-- The period bar's timeline in small: my top artists' shares stacked, with a window that glides to the
+               month, season or year picked. A slider for keys and screen readers too -->
+          <div id="tm-strip" class="tm-strip" role="slider" tabindex="0" aria-label="Stretch of my listening">
+            <svg class="tm-waves" aria-hidden="true" preserveAspectRatio="none"></svg>
+            <div class="tm-dim a" aria-hidden="true"></div>
+            <div class="tm-dim b" aria-hidden="true"></div>
+            <div class="tm-win" aria-hidden="true"></div>
+          </div>
+          <div class="tm-years" aria-hidden="true"></div>
+          <!-- Who the colors are: hovering a chip shades its band (landing.js) -->
+          <div class="chart-legend tm-key"></div>
         </div>
-        <!-- The period bar's timeline in small: my top artists' shares stacked, with a window that glides to the month,
-             season or year picked. A slider for keys and screen readers too -->
-        <div id="tm-strip" class="tm-strip" role="slider" tabindex="0" aria-label="Stretch of my listening">
-          <svg class="tm-waves" aria-hidden="true" preserveAspectRatio="none"></svg>
-          <div class="tm-dim a" aria-hidden="true"></div>
-          <div class="tm-dim b" aria-hidden="true"></div>
-          <div class="tm-win" aria-hidden="true"></div>
-        </div>
-        <div class="tm-years" aria-hidden="true"></div>
         <div class="tm-readout">
           <div class="tm-stat">
             <b id="tm-hours" class="tm-num"></b>
@@ -162,9 +168,9 @@
       <div class="yours">
         <h2 class="yours-head">Now see yours</h2>
         <ol class="steps">
-          <li><span>Ask Spotify for your data: in <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">Privacy settings</a>, check <em>Extended streaming history</em> and click <em>Request data</em>.</span></li>
-          <li><span>Wait for the email. It can take a few days.</span></li>
-          <li><span>Drop the zip below.</span></li>
+          <li><span>Ask Spotify for your data: in <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">Privacy settings</a>, check <em>Extended streaming history</em> and click <em>Request data</em></span></li>
+          <li><span>Wait for the email, it can take a few days</span></li>
+          <li><span>Drop the zip below</span></li>
         </ol>
         <label id="dropzone" class="dropzone" for="file-input">
           <input id="file-input" type="file" multiple accept=".json,.zip">
