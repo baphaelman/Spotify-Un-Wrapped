@@ -18,7 +18,6 @@ const W = 1080, HEIGHT = { story: 1920, square: 1080 };
 const M = 80; // the poster's side margin (px of the 1080)
 const PICTURE_WAIT_MS = 4000; // a picture not found by then isn't waited for: the line takes its place
 const SITE = "Spotify (Un)Wrapped";
-const KEY_SHOWN = 4; // items in the key: enough to place the picked one among its neighbours, few enough to stay quiet
 const ONE = { artist: "artist", album: "album", track: "song", genre: "genre" };
 
 const dialog = $("card-dialog"), canvas = $("card-canvas"), about = $("card-about"), sizes = $("card-size");
@@ -59,7 +58,7 @@ function subject(name) {
   const ranked = [...rangeTotals().items].sort((a, b) => b[1].hours - a[1].hours);
   const label = presetLabel();
   const of = /^\d{4}$/.test(label) ? ` of ${label}` : label === "All time" ? " of all time" : "";
-  const dates = `${fmtDay(lo)} – ${fmtDay(hi)}`;
+  const dates = { from: fmtDay(lo), to: fmtDay(hi) };
   // The art: the key's items (the ones shown), the picked one among them
   const hidden = new Set(state.hidden);
   const names = (state.mixArgs?.[0] ?? []).filter((n) => n !== OTHER && !hidden.has(n) && state.colorSlots.has(n));
@@ -76,7 +75,7 @@ function subject(name) {
     const short = { month: "short", day: "numeric" };
     return {
       eyebrow: "My listening", name: of ? label : `${fmtDay(lo, short)} – ${fmtDay(hi, short)}`, sub: null,
-      number: hoursNumber(ranked.reduce((s, [, e]) => s + e.hours, 0)), dates, cover: null, stream, file: "my-listening",
+      number: hoursNumber(ranked.reduce((s, [, e]) => s + e.hours, 0)), ...dates, cover: null, stream, file: "my-listening",
     };
   }
   const i = ranked.findIndex(([n]) => n === name), e = ranked[i]?.[1] ?? { hours: 0, plays: 0 };
@@ -85,7 +84,7 @@ function subject(name) {
     eyebrow: `My ${i === 0 ? "top" : `#${i + 1}`} ${ONE[state.dim]}${of}`,
     name: keyed.title?.get(name) ?? name, sub: keyed.owner?.get(name) ?? null,
     number: state.dim === "track" ? [count.toLocaleString(), plural(count, "play")] : hoursNumber(e.hours),
-    dates, cover: keyed.cover?.get(name), stream, file: name,
+    ...dates, cover: keyed.cover?.get(name), stream, file: name,
   };
 }
 
@@ -206,41 +205,36 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
     line(mid0 + 1, light, 3);
   }
 }
-// The ranked key under the stream: four items, the four the picked one ranks among (1-4, 5-8...), or the top four of a
-// period: rank, a dot of the item's colour, its name and hours, down then across. The picked item bright and bold
-function key(g, s, x, top, cols, rows, k, c) {
-  const all = s.rows.map((_, b) => b).sort((a, b) => s.hours[b] - s.hours[a]);
-  const from = s.lit < 0 ? 0 : Math.floor(all.indexOf(s.lit) / KEY_SHOWN) * KEY_SHOWN; // (the four around the picked one)
-  const items = all.slice(from, from + KEY_SHOWN);
-  const colW = (W - 2 * M) / cols, rowH = 54 * k, size = Math.round(30 * k);
+// The ranked key under the stream, every item in it: rank, a dot of the item's colour, its name and hours. The picked
+// item bright and bold, the rest quieter
+function key(g, s, x, top, width, rowH, k, c) {
+  const items = s.rows.map((_, b) => b).sort((a, b) => s.hours[b] - s.hours[a]);
+  const size = Math.round(30 * k), small = `400 ${Math.round(24 * k)}px ${c.mono}`;
   g.textBaseline = "middle";
   items.forEach((b, i) => {
-    const cx = x + Math.floor(i / rows) * colW, cy = top + (i % rows) * rowH + rowH / 2;
+    const cy = top + i * rowH + rowH / 2;
     const picked = b === s.lit, quiet = s.lit >= 0 && !picked;
-    g.font = `400 ${Math.round(24 * k)}px ${c.mono}`;
+    g.font = small;
     g.fillStyle = alpha(c.ink2, quiet ? 0.7 : 1);
     g.textAlign = "right";
-    g.fillText(String(s.ranks[b] || ""), cx + 34 * k, cy + 1);
+    g.fillText(String(s.ranks[b] || ""), x + 34 * k, cy + 1);
     g.textAlign = "left";
     g.fillStyle = s.colors[b];
     g.beginPath();
-    g.arc(cx + 58 * k, cy, 9 * k, 0, Math.PI * 2);
+    g.arc(x + 58 * k, cy, 9 * k, 0, Math.PI * 2);
     g.fill();
     const hrs = hoursNumber(s.hours[b]).join(" ").replace(/ hours?$/, " h").replace(/ minutes?$/, " min");
-    g.font = `400 ${Math.round(24 * k)}px ${c.mono}`;
     const hw = g.measureText(hrs).width;
     g.font = `${picked ? 700 : 500} ${size}px ${c.sans}`;
-    const room = colW - 82 * k - hw - 32 * k;
     let name = s.labels[b];
-    while (name.length > 2 && g.measureText(name).width > room) name = name.slice(0, -2) + "…";
+    while (name.length > 2 && g.measureText(name).width > width - 96 * k - hw) name = name.slice(0, -2) + "…";
     g.fillStyle = quiet ? alpha(c.ink, 0.72) : c.ink;
-    g.fillText(name, cx + 80 * k, cy);
+    g.fillText(name, x + 80 * k, cy);
     const nw = g.measureText(name).width;
-    g.font = `400 ${Math.round(24 * k)}px ${c.mono}`;
+    g.font = small;
     g.fillStyle = alpha(c.ink2, quiet ? 0.7 : 1);
-    g.fillText(hrs, cx + 80 * k + nw + 16 * k, cy + 1);
+    g.fillText(hrs, x + 80 * k + nw + 16 * k, cy + 1);
   });
-  return Math.min(items.length, rows) * rowH;
 }
 
 function cover(g, img, w, h) {
@@ -268,18 +262,20 @@ async function draw(d, size, img) {
   const nameH = nameFit.lines.length * nameFit.size * 1.02;
   const numSize = Math.round(sq ? 150 : 230), numH = numSize * 0.74;
   const words = 30 * k + 22 * k + nameH + (d.sub ? 22 * k + 44 * k : 0);
-  const foot = H - 64 - 44, datesY = foot - 56 * k - 32 * k;
 
-  // the key: one column on a story, two on a square
-  const keyCols = sq ? 2 : 1, keyRows = Math.ceil(Math.min(KEY_SHOWN, d.stream.rows.length) / keyCols), keyH = keyRows * 54 * k;
-  let textTop, numTop, streamTop, streamBottom, keyTop;
+  // The foot: the ranked key on the left; on the right the dates in two lines over the logo (on a square, the number
+  // tops that column), the logo's line level with the key's last row
+  const rowH = 46 * k, listH = d.stream.rows.length * rowH, rightW = sq ? 400 : 340;
+  const dateLine = 44 * k, sqNum = sq ? numH + 44 : 0;
+  const blockH = Math.max(listH, sqNum + 2 * dateLine + 40 + 44);
+  const blockTop = H - (sq ? 56 : 64) - blockH;
+  let textTop, numTop, streamTop, streamBottom;
   if (sq) {
     textTop = M;
     const head = Math.max(avatar, words);
-    numTop = datesY - 36 - numH;
-    keyTop = numTop - 40 - keyH;
+    numTop = blockTop;
     streamTop = textTop + head + 40;
-    streamBottom = keyTop - 32;
+    streamBottom = blockTop - 44;
     if (avatar) {
       const ay = textTop + (head - avatar) / 2;
       g.save();
@@ -292,10 +288,9 @@ async function draw(d, size, img) {
     }
     textTop += (head - words) / 2;
   } else {
-    keyTop = datesY - 56 - keyH;
-    streamBottom = keyTop - 48;
+    streamBottom = blockTop - 56;
     if (img) {
-      streamTop = streamBottom - 440;
+      streamTop = streamBottom - 400;
       numTop = streamTop - 64 - numH;
       textTop = numTop - 44 - words;
       const ph = Math.round(textTop + 240);
@@ -319,7 +314,7 @@ async function draw(d, size, img) {
   }
 
   stream(g, d.stream, 0, W, streamTop, streamBottom, k, c);
-  key(g, d.stream, M, keyTop, keyCols, keyRows, k, c);
+  key(g, d.stream, M, blockTop, W - 2 * M - rightW, rowH, k, c);
 
   g.textBaseline = "top";
   g.shadowColor = alpha(c.bg, 0.55);
@@ -346,27 +341,36 @@ async function draw(d, size, img) {
   // The number, its unit beside it on the same baseline
   g.textBaseline = "alphabetic";
   const base = numTop + numH;
-  g.fillStyle = c.ink;
+  const unitFont = `500 ${Math.round(numSize * 0.26)}px ${c.sans}`;
+  g.font = unitFont;
+  const uw = g.measureText(d.number[1]).width;
   g.font = `700 ${numSize}px ${c.sans}`;
   tight(-numSize * 0.045);
-  g.fillText(d.number[0], M - numSize * 0.03, base);
   const nw = g.measureText(d.number[0]).width;
+  const nx = sq ? W - M - uw - numSize * 0.08 - nw : M - numSize * 0.03;
+  g.fillStyle = c.ink;
+  g.fillText(d.number[0], nx, base);
   g.fillStyle = c.ink2;
-  g.font = `500 ${Math.round(numSize * 0.26)}px ${c.sans}`;
+  g.font = unitFont;
   tight(0);
-  g.fillText(d.number[1], M + nw + numSize * 0.08, base);
+  g.fillText(d.number[1], nx + nw + numSize * 0.08, base);
   g.shadowBlur = 0;
 
   g.textBaseline = "top";
+  g.textAlign = "right";
   g.fillStyle = c.ink2;
   g.font = `400 ${Math.round(32 * k)}px ${c.mono}`;
-  g.fillText(d.dates, M, datesY);
+  g.fillText(d.from, W - M, blockTop + sqNum);
+  g.fillText(`– ${d.to}`, W - M, blockTop + sqNum + dateLine);
 
-  const lg = await logoImage();
-  if (lg) g.drawImage(lg, M, foot, 44, 44);
-  g.font = `600 30px ${c.sans}`;
+  // the logo and the site's name, level with the key's last row
+  const lg = await logoImage(), fy = blockTop + blockH - (listH >= blockH ? rowH / 2 : 22);
+  g.font = `600 ${Math.round(30 * k)}px ${c.sans}`;
   g.textBaseline = "middle";
-  g.fillText(SITE, M + (lg ? 60 : 0), foot + 23);
+  g.fillText(SITE, W - M, fy);
+  const sw = g.measureText(SITE).width, ls = Math.round(44 * k);
+  if (lg) g.drawImage(lg, W - M - sw - ls - 14 * k, fy - ls / 2, ls, ls);
+  g.textAlign = "left";
   return out;
 }
 
