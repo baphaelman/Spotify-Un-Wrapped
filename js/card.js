@@ -176,6 +176,10 @@ function trace(g, pts, move) {
 // The art: the key's items as one flowing stream around a middle line, like the logo's bands, edge to edge with no
 // outlines. The picked item sits at its heart in full colour; the others are one quiet grey, so one colour
 // speaks. A period card shows them all in colour. The names are in the key (key()), each dot the colour its band has
+// The chart's look, from the dark theme's tokens (the poster is always dark): a band's tint at rest (--shade-band),
+// pinned (--shade-pin) and dimmed by a pin (--shade-dim), how much a dimmed band's outline shows (--fade-dim), and the
+// outlines' widths (the chart's 1.5 and 2.5 px, at the poster's scale)
+const CHART = { shade: { rest: 0.2, pin: 0.4, dim: 0.06 }, fadeDim: 0.3, edge: 2.5, pinEdge: 4.5 };
 const sunk = (s, b, c) => (s.lit < 0 || b === s.lit ? s.colors[b] : mix(c.ink, c.bg, 0.9));
 function stream(g, s, x0, x1, top, bottom, k, c) {
   const n = s.rows[0]?.length ?? 0, m = s.rows.length;
@@ -194,12 +198,12 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
   const pts = (ys) => ys.map((y, i) => [xs[i], y]);
   const style = s.style; // (a draft: lines, chart or glow, picked in the sheet)
   const area = (top, bot) => { g.beginPath(); trace(g, pts(top), true); trace(g, pts(bot).reverse(), false); g.closePath(); };
-  const grey = (j) => mix(c.ink, c.bg, j % 2 ? 0.885 : 0.915);
+  const grey = () => mix(c.ink, c.bg, 0.9); // (the others, one quiet tone)
   const flat = (gg = g) => {
     for (let j = order.length - 1; j >= 0; j--) {
       const b = order[j];
       gg.beginPath(); trace(gg, pts(edges[j + 1]), true); trace(gg, pts(edges[0]).reverse(), false); gg.closePath();
-      gg.fillStyle = s.lit >= 0 && b !== s.lit ? grey(j) : sunk(s, b, c);
+      gg.fillStyle = s.lit >= 0 && b !== s.lit ? grey() : sunk(s, b, c);
       gg.fill();
     }
   };
@@ -224,7 +228,7 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
     if (L >= 0) { area(edges[L + 1], edges[L]); g.fillStyle = s.colors[s.lit]; g.fill(); }
     edges.forEach((ys, j) => {
       if (L >= 0 && (j === L || j === L + 1)) return;
-      line(ys, s.lit >= 0 ? alpha(c.ink, 0.3) : s.colors[owner(j)], 1.3);
+      line(ys, s.lit >= 0 ? mix(c.ink, c.bg, 0.7) : s.colors[owner(j)], 1.3); // (opaque: where lines meet they don't brighten)
     });
   } else if (style === "glow") {
     // soft: the stream fading out toward its outer edges, the picked band glowing in it
@@ -233,10 +237,13 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
     const o = off.getContext("2d");
     flat(o);
     const lo = Math.min(...edges.at(-1)), hi = Math.max(...edges[0]);
-    const fade = o.createLinearGradient(0, lo, 0, hi);
-    fade.addColorStop(0, "rgba(0,0,0,0.15)"); fade.addColorStop(0.5, "rgba(0,0,0,1)"); fade.addColorStop(1, "rgba(0,0,0,0.15)");
-    o.globalCompositeOperation = "destination-in";
-    o.fillStyle = fade; o.fillRect(0, 0, off.width, off.height);
+    if (L < 0) {
+      // (a period card's colours fade toward the stream's outer edges; behind a picked band the others stay one grey)
+      const fade = o.createLinearGradient(0, lo, 0, hi);
+      fade.addColorStop(0, "rgba(0,0,0,0.15)"); fade.addColorStop(0.5, "rgba(0,0,0,1)"); fade.addColorStop(1, "rgba(0,0,0,0.15)");
+      o.globalCompositeOperation = "destination-in";
+      o.fillStyle = fade; o.fillRect(0, 0, off.width, off.height);
+    }
     g.drawImage(off, 0, 0);
     if (L >= 0) {
       g.save();
@@ -248,16 +255,20 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
       g.restore();
     }
   } else if (style === "chart") {
-    // the site's own chart at rest: each band a light tint of its colour under a coloured line on its outer edge
+    // The site's chart with the picked item pinned (the hover/pin rule): every band a tint of its own colour, outlined
+    // on both edges in it, inset so neighbours' outlines sit side by side. Pinned: a deeper tint and a thicker outline;
+    // the others a faint tint and faded outlines. A period card is the chart at rest
+    const look = (b) => (L < 0 ? "rest" : b === s.lit ? "pin" : "dim");
     order.forEach((b, j) => {
+      const lk = look(b), w = (lk === "pin" ? CHART.pinEdge : CHART.edge) * k;
+      g.save();
       area(edges[j + 1], edges[j]);
-      const col = s.lit >= 0 && b !== s.lit ? mix(c.ink, c.bg, 0.6) : s.colors[b];
-      g.fillStyle = b === s.lit ? col : alpha(col, s.lit >= 0 ? 0.12 : 0.22);
+      g.fillStyle = mix(c.bg, s.colors[b], CHART.shade[lk]);
       g.fill();
-    });
-    edges.forEach((ys, j) => {
-      if (L >= 0 && (j === L || j === L + 1)) return;
-      line(ys, s.lit >= 0 ? mix(c.ink, c.bg, 0.6) : s.colors[owner(j)], 2.5);
+      g.clip(); // (half of each outline is clipped away: the inset)
+      g.globalAlpha = lk === "dim" ? CHART.fadeDim : 1;
+      for (const ys of [edges[j], edges[j + 1]]) line(ys, s.colors[b], 2 * w / k);
+      g.restore();
     });
   }
 }
@@ -471,9 +482,15 @@ async function render(opening = false) {
   d.stream.style = pick.style;
   const out = await draw(d, pick.size, img);
   if (mine !== ticket) return;
-  canvas.width = out.width;
-  canvas.height = out.height;
-  canvas.getContext("2d").drawImage(out, 0, 0);
+  // The preview drawn at the size it shows (the browser's own shrinking of a big canvas makes fine lines shimmer and
+  // look uneven); the saved picture is the full poster
+  const stage = canvas.parentElement, dpr = window.devicePixelRatio || 1;
+  const r = Math.min(1, (stage.clientHeight * dpr) / out.height, (stage.clientWidth * dpr) / out.width) || 1;
+  canvas.width = Math.round(out.width * r);
+  canvas.height = Math.round(out.height * r);
+  const pg = canvas.getContext("2d");
+  pg.imageSmoothingQuality = "high";
+  pg.drawImage(out, 0, 0, canvas.width, canvas.height);
   canvas.dataset.size = pick.size;
   canvas.classList.remove("swapping");
   drawn = { blob: new Promise((r) => out.toBlob(r, "image/png")), name: fileName(d.file) };
