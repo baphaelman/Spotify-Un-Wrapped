@@ -183,7 +183,7 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
   const sum = (r) => r.reduce((a, v) => a + v, 0);
   // inside-out: the picked one (or the biggest) in the middle, the rest alternating above and below by size
   const bySize = s.rows.map((_, b) => b).filter((b) => b !== s.lit).sort((a, b) => sum(s.rows[b]) - sum(s.rows[a]));
-  const order = [s.lit >= 0 ? s.lit : bySize.shift()];
+  const order = [s.lit >= 0 ? s.lit : bySize.shift()], centre = order[0];
   bySize.forEach((b, i) => (i % 2 ? order.push(b) : order.unshift(b)));
   const tot = Array.from({ length: n }, (_, i) => s.rows.reduce((a, r) => a + r[i], 0));
   const room = Math.min(bottom - top, (x1 - x0) * 0.7); // (taller than that, the waves turn to spikes)
@@ -208,6 +208,10 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
     g.strokeStyle = color; g.lineWidth = w * k; g.lineCap = g.lineJoin = "round"; g.stroke();
   };
   const L = order.indexOf(s.lit);
+  // Which band a boundary's line belongs to: each band's outer edge (away from the middle), the middle band both its
+  // edges, so every boundary has exactly one line
+  const mid0 = order.indexOf(centre);
+  const owner = (j) => order[j <= mid0 ? j : j - 1];
   if (style === "lines") {
     // a ridgeline print: every boundary a fine line over the faintest shading of its band; the picked band filled.
     // (A period card: each band a breath of its colour, each line its band's colour)
@@ -220,7 +224,7 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
     if (L >= 0) { area(edges[L + 1], edges[L]); g.fillStyle = s.colors[s.lit]; g.fill(); }
     edges.forEach((ys, j) => {
       if (L >= 0 && (j === L || j === L + 1)) return;
-      line(ys, s.lit >= 0 ? alpha(c.ink, 0.3) : s.colors[order[Math.max(0, j - 1)]], 1.3);
+      line(ys, s.lit >= 0 ? alpha(c.ink, 0.3) : s.colors[owner(j)], 1.3);
     });
   } else if (style === "glow") {
     // soft: the stream fading out toward its outer edges, the picked band glowing in it
@@ -251,10 +255,9 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
       g.fillStyle = b === s.lit ? col : alpha(col, s.lit >= 0 ? 0.12 : 0.22);
       g.fill();
     });
-    order.forEach((b, j) => {
-      if (b === s.lit) return;
-      const col = s.lit >= 0 ? mix(c.ink, c.bg, 0.6) : s.colors[b];
-      line(j < (L >= 0 ? L : order.length / 2) ? edges[j] : edges[j + 1], col, 2.5);
+    edges.forEach((ys, j) => {
+      if (L >= 0 && (j === L || j === L + 1)) return;
+      line(ys, s.lit >= 0 ? mix(c.ink, c.bg, 0.6) : s.colors[owner(j)], 2.5);
     });
   }
 }
