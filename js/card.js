@@ -97,10 +97,17 @@ async function pictureOf(desc) {
   let url = knownCover(desc);
   if (url === undefined) url = await Promise.race([coverFor(desc, { soon: true }), wait(PICTURE_WAIT_MS).then(() => "")]);
   if (!url) return null;
-  const img = new Image();
-  img.crossOrigin = "anonymous"; // (Spotify's image server allows it, so the canvas can still be saved)
-  img.src = url;
-  return img.decode().then(() => img, () => null);
+  const load = (src) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous"; // (Spotify's image server allows it, so the canvas can still be saved)
+    img.src = src;
+    return img.decode().then(() => img, () => null);
+  };
+  // The site keeps the small size (160 or 300 px), fine for a key's dot but blurry across a poster. Spotify's image
+  // server keeps each picture at 640 px under the same ID with another size code: that one, else the small one.
+  // (Its image server, not the Web API: this costs no Spotify calls)
+  const big = url.replace(/(ab676161)0000(?:f178|5174)/, "$10000e5eb").replace(/(ab67616d)0000(?:1e02|4851)/, "$10000b273");
+  return (big !== url && (await load(big))) || load(url);
 }
 
 // The mark for now: the logo study's "One big inset" (a green sticker peeled down over itself, one rounded cut in
