@@ -58,11 +58,9 @@ function subject(name) {
   const ranked = [...rangeTotals().items].sort((a, b) => b[1].hours - a[1].hours);
   const label = presetLabel();
   const of = /^\d{4}$/.test(label) ? ` of ${label}` : label === "All time" ? " of all time" : "";
-  // The dates in two lines, the dash ending the first: a period inside one year names the year once, under the days
+  // The window the number is about, beside it: a period inside one year names the year once
   const short = { month: "short", day: "numeric" }, y0 = dayToDate(lo).getFullYear(), y1 = dayToDate(hi).getFullYear();
-  const dates = y0 === y1
-    ? { from: `${fmtDay(lo, short)} – ${fmtDay(hi, short)}`, to: String(y0) }
-    : { from: `${fmtDay(lo)} –`, to: fmtDay(hi) };
+  const dates = { range: y0 === y1 ? `${fmtDay(lo, short)} – ${fmtDay(hi, short)}, ${y0}` : `${fmtDay(lo)} – ${fmtDay(hi)}` };
   // The art: the key's items (the ones shown), the picked one among them
   const hidden = new Set(state.hidden);
   const names = (state.mixArgs?.[0] ?? []).filter((n) => n !== OTHER && !hidden.has(n) && state.colorSlots.has(n));
@@ -247,7 +245,7 @@ function cover(g, img, w, h) {
 }
 
 async function draw(d, size, img) {
-  const H = HEIGHT[size], sq = size === "square", k = sq ? 0.8 : 1, inner = W - 2 * M;
+  const H = HEIGHT[size], sq = size === "square", k = sq ? 0.8 : 1;
   const out = document.createElement("canvas");
   out.width = W;
   out.height = H;
@@ -259,26 +257,35 @@ async function draw(d, size, img) {
   g.fillStyle = c.bg;
   g.fillRect(0, 0, W, H);
 
-  // The words' sizes. A square shows the picture small, beside the name; a story fills its top with it
-  const avatar = sq && img ? 176 : 0, textX = M + (avatar ? avatar + 36 : 0);
-  const nameFit = fit(g, d.name, W - M - textX, Math.round(136 * k), Math.round(60 * k), (s) => `700 ${s}px ${c.sans}`);
+  // The top: eyebrow, name (and its artist), then the number with its unit and the window it counts, side by side,
+  // or the window under them when there's no room. A square shows the picture small beside all of it; a story fills
+  // its top with the picture
+  const avatar = sq && img ? 176 : 0, textX = M + (avatar ? avatar + 36 : 0), textW = W - M - textX;
+  const nameFit = fit(g, d.name, textW, Math.round(136 * k), Math.round(60 * k), (s) => `700 ${s}px ${c.sans}`);
   const nameH = nameFit.lines.length * nameFit.size * 1.02;
-  const numSize = Math.round(sq ? 150 : 230), numH = numSize * 0.74;
-  const words = 30 * k + 22 * k + nameH + (d.sub ? 22 * k + 44 * k : 0);
+  const numSize = sq ? 112 : 230, capH = numSize * 0.74, gap = numSize * 0.09;
+  const numFont = `700 ${numSize}px ${c.sans}`, unitFont = `500 ${Math.round(numSize * (sq ? 0.3 : 0.26))}px ${c.sans}`;
+  const rangeSize = Math.round(sq ? 26 : 32), rangeFont = `400 ${rangeSize}px ${c.mono}`;
+  tight(-numSize * 0.045);
+  g.font = numFont;
+  const nw = g.measureText(d.number[0]).width;
+  tight(0);
+  g.font = unitFont;
+  const uw = g.measureText(d.number[1]).width;
+  g.font = rangeFont;
+  const rw = g.measureText(d.range).width;
+  const beside = nw + gap + Math.max(uw, rw) <= textW; // (else the window goes under the number)
+  const numH = capH + (beside ? 0 : rangeSize * 1.9);
+  const words = 30 * k + 22 * k + nameH + (d.sub ? 22 * k + 44 * k : 0) + 36 * k + numH;
 
-  // The foot: the ranked key on the left; on the right the dates in two lines over the logo (on a square, the number
-  // tops that column), the logo's line level with the key's last row
-  const rowH = 46 * k, listH = d.stream.rows.length * rowH, rightW = sq ? 400 : 340;
-  const dateLine = 44 * k, sqNum = sq ? numH + 44 : 0;
-  const blockH = Math.max(listH, sqNum + 2 * dateLine + 40 + 44);
-  const blockTop = H - (sq ? 56 : 64) - blockH;
-  let textTop, numTop, streamTop, streamBottom;
+  // The foot: the ranked key on the left, the logo and the site's name at the right, level with its last row
+  const rowH = 46 * k, listH = d.stream.rows.length * rowH, rightW = 360 * k;
+  const blockTop = H - (sq ? 56 : 64) - listH;
+  let textTop, streamTop, streamBottom = blockTop - (sq ? 40 : 56);
   if (sq) {
     textTop = M;
     const head = Math.max(avatar, words);
-    numTop = blockTop;
     streamTop = textTop + head + 40;
-    streamBottom = blockTop - 44;
     if (avatar) {
       const ay = textTop + (head - avatar) / 2;
       g.save();
@@ -290,30 +297,25 @@ async function draw(d, size, img) {
       g.restore();
     }
     textTop += (head - words) / 2;
+  } else if (img) {
+    streamTop = streamBottom - 400;
+    textTop = streamTop - 64 - words;
+    const ph = Math.round(textTop + 240);
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, W, ph);
+    g.clip();
+    cover(g, img, W, ph);
+    g.restore();
+    const fade = g.createLinearGradient(0, ph * 0.45, 0, ph);
+    fade.addColorStop(0, alpha(c.bg, 0));
+    fade.addColorStop(0.6, alpha(c.bg, 0.8));
+    fade.addColorStop(1, c.bg);
+    g.fillStyle = fade;
+    g.fillRect(0, 0, W, ph + 1);
   } else {
-    streamBottom = blockTop - 56;
-    if (img) {
-      streamTop = streamBottom - 400;
-      numTop = streamTop - 64 - numH;
-      textTop = numTop - 44 - words;
-      const ph = Math.round(textTop + 240);
-      g.save();
-      g.beginPath();
-      g.rect(0, 0, W, ph);
-      g.clip();
-      cover(g, img, W, ph);
-      g.restore();
-      const fade = g.createLinearGradient(0, ph * 0.45, 0, ph);
-      fade.addColorStop(0, alpha(c.bg, 0));
-      fade.addColorStop(0.6, alpha(c.bg, 0.8));
-      fade.addColorStop(1, c.bg);
-      g.fillStyle = fade;
-      g.fillRect(0, 0, W, ph + 1);
-    } else {
-      textTop = M + 40;
-      numTop = textTop + words + 44;
-      streamTop = numTop + numH + 72;
-    }
+    textTop = M + 40;
+    streamTop = textTop + words + 72;
   }
 
   stream(g, d.stream, 0, W, streamTop, streamBottom, k, c);
@@ -336,40 +338,33 @@ async function draw(d, size, img) {
   if (d.sub) {
     g.fillStyle = c.ink2;
     tight(0);
-    const sub = fit(g, d.sub, W - M - textX, Math.round(44 * k), Math.round(30 * k), (s) => `500 ${s}px ${c.sans}`);
+    const sub = fit(g, d.sub, textW, Math.round(44 * k), Math.round(30 * k), (s) => `500 ${s}px ${c.sans}`);
     g.font = `500 ${sub.size}px ${c.sans}`;
     g.fillText(sub.lines[0], textX, y);
+    y += 44 * k;
   }
+  y += 36 * k - 22 * k;
 
-  // The number, its unit beside it on the same baseline
+  // The number; beside it its unit over the window it counts (both ending on the number's baseline)
   g.textBaseline = "alphabetic";
-  const base = numTop + numH;
-  const unitFont = `500 ${Math.round(numSize * 0.26)}px ${c.sans}`;
-  g.font = unitFont;
-  const uw = g.measureText(d.number[1]).width;
-  g.font = `700 ${numSize}px ${c.sans}`;
-  tight(-numSize * 0.045);
-  const nw = g.measureText(d.number[0]).width;
-  const nx = sq ? W - M - uw - numSize * 0.08 - nw : M - numSize * 0.03;
+  const base = y + capH, nx = textX - numSize * 0.03;
   g.fillStyle = c.ink;
+  g.font = numFont;
+  tight(-numSize * 0.045);
   g.fillText(d.number[0], nx, base);
+  tight(0);
   g.fillStyle = c.ink2;
   g.font = unitFont;
-  tight(0);
-  g.fillText(d.number[1], nx + nw + numSize * 0.08, base);
+  g.fillText(d.number[1], nx + nw + gap, beside ? base - rangeSize * 1.5 : base);
+  g.font = rangeFont;
+  g.fillText(d.range, beside ? nx + nw + gap : textX, beside ? base : base + rangeSize * 1.7);
   g.shadowBlur = 0;
 
-  g.textBaseline = "top";
-  g.textAlign = "right";
-  g.fillStyle = c.ink2;
-  g.font = `400 ${Math.round(32 * k)}px ${c.mono}`;
-  g.fillText(d.from, W - M, blockTop + sqNum);
-  g.fillText(d.to, W - M, blockTop + sqNum + dateLine);
-
   // the logo and the site's name, level with the key's last row
-  const lg = await logoImage(), fy = blockTop + blockH - (listH >= blockH ? rowH / 2 : 22);
-  g.font = `600 ${Math.round(30 * k)}px ${c.sans}`;
+  const lg = await logoImage(), fy = blockTop + listH - rowH / 2;
+  g.textAlign = "right";
   g.textBaseline = "middle";
+  g.font = `600 ${Math.round(30 * k)}px ${c.sans}`;
   g.fillText(SITE, W - M, fy);
   const sw = g.measureText(SITE).width, ls = Math.round(44 * k);
   if (lg) g.drawImage(lg, W - M - sw - ls - 14 * k, fy - ls / 2, ls, ls);
