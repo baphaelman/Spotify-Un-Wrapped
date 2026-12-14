@@ -1,4 +1,4 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="img/logo-dark.svg"><img src="img/logo-light.svg" width="88" alt="The (Un)Wrapped logo: four coloured bands bound together on the left, opening into sound waves on the right"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="img/logo-dark.svg"><img src="img/logo-light.svg" width="88" alt="The (Un)Wrapped logo: a round green sticker printed with three curved lines, its top peeled back"></picture>
 
 # Spotify (Un)Wrapped
 

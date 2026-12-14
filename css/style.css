@@ -792,15 +792,8 @@ button.ghost:hover { background: var(--border); }
 /* Nav */
 .topbar { gap: 16px; }
 .topbar h1 { white-space: nowrap; display: flex; align-items: center; gap: 10px; }
-/* The logo (img/logo-*.svg drawn inline): the default palette's 1st, 2nd, 3rd and 5th colours in either theme, whatever
-   palette the charts use (resolved here on :root, so a palette set on <body> doesn't reach them); the centre line in ink */
-:root { --logo-1: var(--series-1); --logo-2: var(--series-2); --logo-3: var(--series-3); --logo-4: var(--series-5); }
+/* The logo (img/logo-*.svg drawn inline, made by dev/logo.py): its own fixed colours, the same in either theme */
 .logo { width: 32px; height: 32px; flex: none; }
-.logo .s1 { stroke: var(--logo-1); } .logo .f1 { fill: var(--logo-1); }
-.logo .s2 { stroke: var(--logo-2); } .logo .f2 { fill: var(--logo-2); }
-.logo .s3 { stroke: var(--logo-3); } .logo .f3 { fill: var(--logo-3); }
-.logo .s4 { stroke: var(--logo-4); } .logo .f4 { fill: var(--logo-4); }
-.logo .sm { stroke: var(--text-primary); }
 .tabs { display: flex; gap: 4px; margin-right: auto; margin-left: 16px; }
 .tab { background: transparent; border-color: transparent; color: var(--text-secondary); white-space: nowrap; }
 .tab:hover:not(:disabled) { background: var(--border); }
@@ -1524,7 +1517,6 @@ dialog[open] { animation: settle var(--motion-grow) var(--ease-out); }
 dialog[open]::backdrop { animation: fade var(--motion-grow) var(--ease-out); }
 
 body, .topbar, .card, .stat, dialog, .year-menu, .palette-menu { transition: background-color var(--motion-theme), border-color var(--motion-theme), color var(--motion-theme); }
-.logo path { transition: fill var(--motion-theme), stroke var(--motion-theme); }
 .stat { transition: background-color var(--motion-theme), border-color var(--motion-fade) var(--ease-out), color var(--motion-theme), transform var(--motion-fade) var(--ease-out); }
 .stat:hover { transform: translateY(-2px); border-color: var(--axis); }
 button:not(:disabled):active { transform: scale(0.96); }
@@ -1543,7 +1535,7 @@ button:not(:disabled):active { transform: scale(0.96); }
 .theme-swap #theme-toggle svg { view-transition-name: theme-icon; }
 ::view-transition-group(theme-icon), ::view-transition-new(theme-icon) { animation: none; z-index: 3; }
 ::view-transition-old(theme-icon) { display: none; }
-.theme-swap :is(body, .topbar, .card, .stat, dialog, .year-menu, .palette-menu, .logo path) { transition: none !important; }
+.theme-swap :is(body, .topbar, .card, .stat, dialog, .year-menu, .palette-menu) { transition: none !important; }
 
 /* The period label swaps with a quick slide when the period changes */
 #year-label.swap { animation: pop var(--motion-fade) var(--ease-out); }
