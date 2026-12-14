@@ -49,12 +49,15 @@ const rowAt = (day) => {
   return i < 0 ? rows.length - 1 : i;
 };
 
-// The artist's name, after their picture: the new one fades in over the old, which fades out from wherever it had got
+// The artist: their picture and name, each new one fading in over the old, which fades out from wherever it had got
 // to. The picture is the one the sample's page shows (covers.js, by the same key), at once if this device knows it,
 // otherwise asked for only once the window has held still on the artist for COVER_WAIT_MS (a drag passes dozens, and
-// each lookup can cost Spotify calls: docs/pictures.md). Until it comes, the circle holds their initial. An artist in
-// the graph has a ring in their color.
+// each lookup can cost Spotify calls: docs/pictures.md). It's shown larger here than anywhere on the page, so it's
+// taken in the next size up from Spotify's image server (the same image, no lookup). Until it comes, the circle holds
+// their initial. An artist in the graph has a ring in their color.
 const COVER_WAIT_MS = 250; // (as the mix card's key)
+// Spotify's picture sizes, by the code in the URL: an artist's 160 px photo to its 320, an album's 64 px cover to its 300
+const LARGER = [["ab6761610000f178", "ab67616100005174"], ["ab67616d00004851", "ab67616d00001e02"]];
 let coverTimer = 0;
 function picture(name) {
   const pic = document.createElement("span");
@@ -71,7 +74,9 @@ function picture(name) {
     img.alt = "";
     img.decoding = "async";
     img.addEventListener("load", () => img.classList.add("shown"));
-    img.src = url;
+    // (the larger size missing: the one the page knows)
+    img.addEventListener("error", () => img.src !== url && (img.src = url), { once: true });
+    img.src = LARGER.reduce((u, [small, big]) => u.replace(`/image/${small}`, `/image/${big}`), url);
     pic.append(img);
   };
   const known = knownCover(item);
@@ -80,11 +85,9 @@ function picture(name) {
   else coverTimer = setTimeout(() => shownName === name && coverFor(item, { soon: true }).then(put), COVER_WAIT_MS);
   return pic;
 }
-function setArtist(name, ms) {
-  if (name === shownName) return;
-  shownName = name;
-  const box = $("tm-artist");
-  ms = dur(ms);
+
+// Puts el in box over what's there, which fades out from wherever it had got to
+function crossfade(box, el, ms) {
   for (const old of [...box.children]) {
     if (old._leaving) continue;
     old._leaving = true;
@@ -96,13 +99,19 @@ function setArtist(name, ms) {
   }
   // (a fast drag leaves a few fading at once: the faintest go)
   while (box.children.length > 3) box.firstElementChild.remove();
-  const el = document.createElement("span");
+  box.append(el);
+  if (ms) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE_OUT.css });
+}
+
+function setArtist(name, ms) {
+  if (name === shownName) return;
+  shownName = name;
+  ms = dur(ms);
   const nm = document.createElement("span");
   nm.className = "tm-name";
   nm.textContent = name;
-  el.append(picture(name), nm);
-  box.append(el);
-  if (ms) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE_OUT.css });
+  crossfade($("tm-artist"), nm, ms);
+  crossfade($("tm-face"), picture(name), ms);
 }
 
 // Picks stretch i of the current length; ms: how long its numbers and name take to change
@@ -126,7 +135,7 @@ function pick(i, ms = CHASE_MS, byHand = true) {
   strip.querySelector(".tm-dim.b").style.width = `${100 - hi}%`;
   const slot = slotOf(artist);
   strip.querySelectorAll(".tm-waves g").forEach((g, k) => g.classList.toggle("lit", k === slot));
-  $("time-machine").querySelectorAll(".tm-key .legend-item").forEach((c, k) => c.classList.toggle("lit", k === slot));
+  $("time-machine").querySelectorAll(".tm-key .legend-item:not(.legend-all)").forEach((c, k) => c.classList.toggle("lit", k === slot));
   if (first) ms = 0;
   tweenNumber($("tm-hours"), h, { ms, format: hours });
   tweenNumber($("tm-artist-hours"), ah, { ms, format: hours });

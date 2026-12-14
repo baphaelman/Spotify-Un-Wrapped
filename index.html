@@ -157,9 +157,13 @@
             <b id="tm-hours" class="tm-num"></b>
             <span class="tm-small">hours that <span class="tm-kind">month</span></span>
           </div>
-          <div class="tm-stat tm-stat-artist">
-            <strong id="tm-artist" class="tm-artist"></strong>
-            <span class="tm-small">most played · <span id="tm-artist-hours"></span> hours</span>
+          <div class="tm-stat-artist">
+            <!-- Their picture, crossfading with their name (landing.js) -->
+            <div id="tm-face" class="tm-face" aria-hidden="true"></div>
+            <div class="tm-stat">
+              <strong id="tm-artist" class="tm-artist"></strong>
+              <span class="tm-small">most played · <span id="tm-artist-hours"></span> hours</span>
+            </div>
           </div>
           <button id="tm-explore" class="primary tm-explore" type="button">Explore this <span class="tm-kind">month</span> →</button>
         </div>
