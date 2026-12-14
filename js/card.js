@@ -18,6 +18,7 @@ const W = 1080, HEIGHT = { story: 1920, square: 1080 };
 const M = 80; // the poster's side margin (px of the 1080)
 const PICTURE_WAIT_MS = 4000; // a picture not found by then isn't waited for: the line takes its place
 const SITE = "Spotify (Un)Wrapped";
+const KEY_SHOWN = 4; // items in the key: enough to place the picked one among its neighbours, few enough to stay quiet
 const ONE = { artist: "artist", album: "album", track: "song", genre: "genre" };
 
 const dialog = $("card-dialog"), canvas = $("card-canvas"), about = $("card-about"), sizes = $("card-size");
@@ -205,10 +206,12 @@ function stream(g, s, x0, x1, top, bottom, k, c) {
     line(mid0 + 1, light, 3);
   }
 }
-// The ranked key under the stream: rank, a dot of the item's colour, its name and hours, in columns down then across.
-// The picked item is bright and bold, the rest quieter
+// The ranked key under the stream: four items, the four the picked one ranks among (1-4, 5-8...), or the top four of a
+// period: rank, a dot of the item's colour, its name and hours, down then across. The picked item bright and bold
 function key(g, s, x, top, cols, rows, k, c) {
-  const items = s.rows.map((_, b) => b).sort((a, b) => s.hours[b] - s.hours[a]).slice(0, cols * rows);
+  const all = s.rows.map((_, b) => b).sort((a, b) => s.hours[b] - s.hours[a]);
+  const from = s.lit < 0 ? 0 : Math.floor(all.indexOf(s.lit) / KEY_SHOWN) * KEY_SHOWN; // (the four around the picked one)
+  const items = all.slice(from, from + KEY_SHOWN);
   const colW = (W - 2 * M) / cols, rowH = 54 * k, size = Math.round(30 * k);
   g.textBaseline = "middle";
   items.forEach((b, i) => {
@@ -267,8 +270,8 @@ async function draw(d, size, img) {
   const words = 30 * k + 22 * k + nameH + (d.sub ? 22 * k + 44 * k : 0);
   const foot = H - 64 - 44, datesY = foot - 56 * k - 32 * k;
 
-  // the key: two columns, as many rows as it needs (a square has room for three)
-  const keyRows = Math.min(sq ? 3 : 5, Math.ceil(d.stream.rows.length / 2)), keyH = keyRows * 54 * k;
+  // the key: one column on a story, two on a square
+  const keyCols = sq ? 2 : 1, keyRows = Math.ceil(Math.min(KEY_SHOWN, d.stream.rows.length) / keyCols), keyH = keyRows * 54 * k;
   let textTop, numTop, streamTop, streamBottom, keyTop;
   if (sq) {
     textTop = M;
@@ -316,7 +319,7 @@ async function draw(d, size, img) {
   }
 
   stream(g, d.stream, 0, W, streamTop, streamBottom, k, c);
-  key(g, d.stream, M, keyTop, 2, keyRows, k, c);
+  key(g, d.stream, M, keyTop, keyCols, keyRows, k, c);
 
   g.textBaseline = "top";
   g.shadowColor = alpha(c.bg, 0.55);
