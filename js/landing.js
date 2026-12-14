@@ -189,11 +189,12 @@ function drawWaves(svg) {
   tops = stack();
   paint(svg);
 }
-// Hides or shows artist k: the bands morph to the new stack
-function toggle(svg, k) {
-  if (hidden.has(k)) hidden.delete(k);
-  else hidden.add(k);
-  svg.querySelectorAll("g")[k].classList.toggle("off", hidden.has(k));
+// Hides the artists in `next` (indices) and shows the rest: the bands morph to the new stack, and the key follows
+function setHidden(svg, next) {
+  hidden.clear();
+  for (const k of next) hidden.add(k);
+  svg.querySelectorAll("g").forEach((g, k) => g.classList.toggle("off", hidden.has(k)));
+  syncKey();
   const from = tops.map((t) => Float64Array.from(t)), to = stack(), ms = dur(MORPH_MS);
   cancelAnimationFrame(morphRaf);
   if (!ms) {
@@ -208,6 +209,22 @@ function toggle(svg, k) {
     if (t < 1) morphRaf = requestAnimationFrame(tick);
   };
   morphRaf = requestAnimationFrame(tick);
+}
+
+// The key's squares and its all box, after the hidden artists
+function syncKey() {
+  const key = $("time-machine").querySelector(".tm-key");
+  key.querySelectorAll(".legend-item:not(.legend-all)").forEach((chip, k) => {
+    chip.querySelector(".swatch").setAttribute("aria-pressed", !hidden.has(k));
+    chip.classList.toggle("hidden-artist", hidden.has(k));
+  });
+  const all = key.querySelector(".legend-all");
+  if (!all) return;
+  const n = WAVES.artists.length - hidden.size;
+  all.setAttribute("aria-checked", !hidden.size ? "true" : n ? "mixed" : "false");
+  all.title = hidden.size ? "Show all my top artists" : "Hide all my top artists";
+  all.setAttribute("aria-label", all.title);
+  all.querySelector(".all-glyph").classList.toggle("plus", hidden.size > 0);
 }
 
 export function setupLanding({ explore }) {
@@ -226,11 +243,7 @@ export function setupLanding({ explore }) {
     sw.setAttribute("aria-pressed", "true");
     sw.setAttribute("aria-label", `Show ${name}`);
     sw.title = `Hide or show ${name}`;
-    sw.addEventListener("click", () => {
-      toggle(svg, k);
-      sw.setAttribute("aria-pressed", !hidden.has(k));
-      chip.classList.toggle("hidden-artist", hidden.has(k));
-    });
+    sw.addEventListener("click", () => setHidden(svg, hidden.has(k) ? [...hidden].filter((h) => h !== k) : [...hidden, k]));
     const nm = document.createElement("span");
     nm.className = "name";
     nm.textContent = name;
@@ -239,6 +252,15 @@ export function setupLanding({ explore }) {
     chip.addEventListener("pointerleave", () => bands[k].classList.remove("hover"));
     return chip;
   }));
+  // Ahead of the chips, as in the period bar: a box that shows everyone once anyone's hidden, or hides them all
+  const all = document.createElement("button");
+  all.type = "button";
+  all.className = "legend-item legend-all";
+  all.setAttribute("role", "checkbox");
+  all.innerHTML = '<span class="all-box"><span class="all-glyph"></span></span>';
+  all.addEventListener("click", () => setHidden(svg, hidden.size ? [] : WAVES.artists.map((_, k) => k)));
+  $("time-machine").querySelector(".tm-key").prepend(all);
+  syncKey();
   const months = PERIODS.month;
   $("tm-span").textContent = `${utc(months[0][0], { month: "short", year: "numeric" })} — ${utc(months.at(-1)[0], { month: "short", year: "numeric" })}`;
   // A year's label at its January
