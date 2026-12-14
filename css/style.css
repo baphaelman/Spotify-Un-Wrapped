@@ -266,23 +266,25 @@ button.ghost:hover { background: var(--border); }
 .tm-strip.resizing :is(.tm-win, .tm-dim) { transition-duration: var(--motion-morph); transition-timing-function: var(--ease-in-out); }
 .tm-years { position: relative; height: 24px; font: 12px/1 var(--mono); color: var(--text-muted); }
 .tm-years span { position: absolute; top: 7px; padding-left: 5px; }
-.tm-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 16px 48px; margin-top: 28px; }
-.tm-stat { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.tm-num, .tm-artist { font-size: clamp(30px, 4.6vw, 48px); font-weight: 650; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+/* The answer under the graph: the picture, then a label, the name, how much of my listening it was, and the way in */
+.tm-answer { display: flex; align-items: center; gap: 28px; margin-top: 36px; }
+.tm-answer-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.tm-label { font: 12px/1.4 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.tm-artist { max-width: 100%; margin: 6px 0 8px; font-size: clamp(32px, 5vw, 52px); font-weight: 650; letter-spacing: -0.04em; line-height: 1; }
+.tm-line { font-size: 17px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.tm-line b { color: var(--text-primary); font-weight: 600; }
 /* The artist names crossfade: each sits in the same grid cell, the newest on top */
 .tm-artist { display: grid; min-width: 0; }
 .tm-artist > span { grid-area: 1 / 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 0.08em; }
 /* The artist's picture beside their name and hours, round as on the page's artist keys: their initial until it comes,
    then the photo fading in. One in the graph wears a ring of their color */
-.tm-stat-artist { display: flex; align-items: center; gap: 20px; min-width: 0; }
-.tm-face { flex: none; display: grid; width: 104px; height: 104px; }
+.tm-face { flex: none; display: grid; width: 136px; height: 136px; }
 .tm-pic { grid-area: 1 / 1; position: relative; display: grid; place-items: center; border-radius: 50%; overflow: hidden;
-  background: color-mix(in srgb, var(--c, var(--text-muted)) 22%, var(--surface)); color: var(--text-secondary); font-size: 36px; font-weight: 600;
-  box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--c, transparent); }
+  background: color-mix(in srgb, var(--c, var(--text-muted)) 22%, var(--surface)); color: var(--text-secondary); font-weight: 600;
+  font-size: 44px; box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--c, transparent); }
 .tm-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--motion-enter) var(--ease-out); }
 .tm-pic img.shown { opacity: 1; }
-.tm-small { font-size: 14px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.tm-explore { padding: 12px 20px; font-size: 15px; font-weight: 600; border-radius: 10px; white-space: nowrap; transition: background var(--motion-fade) var(--ease-out); }
+.tm-explore { margin-top: 16px; padding: 10px 18px; font-size: 15px; font-weight: 600; border-radius: 10px; white-space: nowrap; transition: background var(--motion-fade) var(--ease-out); }
 .tm-explore:hover { background: color-mix(in srgb, var(--accent) 85%, var(--text-primary)); }
 
 /* Arriving inside a graph from the landing page's "Explore this …": the way back out rings twice (main.js) */
@@ -322,11 +324,10 @@ button.ghost:hover { background: var(--border); }
 @media (max-width: 700px) {
   .landing { padding-top: 3vh; }
   .tm-strip { height: 130px; }
-  .tm-readout { grid-template-columns: auto minmax(0, 1fr); gap: 20px 28px; }
-  .tm-face { width: 64px; height: 64px; }
-  .tm-pic { font-size: 24px; }
-  .tm-stat-artist { gap: 14px; }
-  .tm-explore { grid-column: 1 / -1; justify-self: start; }
+  .tm-answer { gap: 16px; align-items: flex-start; }
+  .tm-face { width: 76px; height: 76px; }
+  .tm-pic { font-size: 28px; }
+  .tm-line { font-size: 15px; }
   .tm-years span:nth-child(even) { visibility: hidden; }
   .yours { margin-top: 72px; }
   .tm-panel { padding: 10px 10px 12px; }
