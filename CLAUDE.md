@@ -72,7 +72,7 @@ All in `js/` unless noted; each file's own comments have the details.
 - `period.js`: the sticky bar's period controls and live dragging (`liveRender`). `brush.js`: its timeline and window.
 - `rollingview.js`: the page's side of the rolling chart (`renderRollingChart`, `chartArtists`, `assignSlots`, pins,
   sweeps) and the graphs that follow its artists (`paintBrush`, mix bar, monthly, clock).
-- `key.js`: the bar's artist key (`paintArtistKey`) and the search that pins. `guide.js`: the "How the page works" guide (the ? beside the GitHub link).
+- `key.js`: the bar's artist key (`paintArtistKey`) and the search that pins. `guide.js`: the "How the page works" guide (the ? left of the GitHub link).
 - `theme.js`: palettes and light/dark. `tune.js`: the Visual tweaks sliders (`TUNES`) and `.tweak-only`; imports nothing.
 - `views.js`: plays as each view sees them (`keyedPlays`). `genres.js`, `families.js`: the Genres view's data.
 - `every.js`: "Every play" and "Every day", drawn on their own canvas (per-artist `Path2D`s, eased looks, crossfades).

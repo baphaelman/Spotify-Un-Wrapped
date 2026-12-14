@@ -116,7 +116,7 @@ If you opt in, which you should, the page shares an **anonymous summary** of you
 ### PS
 
 - **Colors:** literally the same from day 1 but have served me well. I like riso print and synthwave
-- **How the page works**, the **?** next to the GitHub link, explains every control and lights it up on the page as you hover.
+- **How the page works**, the **?** left of the GitHub link, explains every control and lights it up on the page as you hover.
 - **Missing something?** right under the navbar sends a request straight to me, if you have an idea for something you'd want to see. If I reply, you'll see it the next time you open the site on that device
 - **Share cards:** under *Export* in the settings cog, a poster of one artist (or album, song, genre) or of the whole period, as a story or a square, to post
 - **Light or dark:** the page follows your system until you flip the toggle, which it remembers
