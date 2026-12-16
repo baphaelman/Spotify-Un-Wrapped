@@ -2,9 +2,9 @@
 
 # Spotify (Un)Wrapped
 
-Spotify Wrapped is interesting but shallow. Turns out if you have Premium, you can access all the data they use to make your Wrapped, for free. **(Un)Wrapped** then creates beautiful visualizations and charts, inviting you to interact with your listening habits with more depth than a yearly slideshow.
+I wanted to see how my taste changed between Spotify Wrapped releases. Drag the timeline through my listening history or use your own export. The same dates carry across all 13 charts.
 
-**Try it:** https://baphaelman.github.io/Spotify-Un-Wrapped/ (no export yet? the first page is a time machine through my own listening: drag through the months to see who I was listening to, then open any month, or click *Explore this whole history*)
+[Explore my timeline](https://baphaelman.github.io/Spotify-Un-Wrapped/) or [open the sample dashboard](https://baphaelman.github.io/Spotify-Un-Wrapped/?sample). Try pinning an artist and switching years.
 
 ![The page with the sample data: the period bar, and the gallery of graphs under it](docs/images/dashboard.png)
 
@@ -15,11 +15,9 @@ Spotify Wrapped is interesting but shallow. Turns out if you have Premium, you c
 
 It's all about music: podcasts and audiobooks aren't in the graphs, but the page tells you how many hours of them your files had.
 
-The first page opens on my own history: my top artists over the years, drawn like the timeline at the top of the page, with a window to drag through it a month, a season or a year at a time and see how much I listened and who I played most then. *Explore this month* (or season, or year) opens the whole page on it, with that artist pinned. Sharing an anonymous summary with the community is offered later, on the Community tab, once your files are in.
+The first page opens on my own history: my top artists over the years, drawn like the timeline at the top of the page, with a window to drag through it a month, a season or a year at a time and see how much I listened and who I played most then. *Explore this month* (or season, or year) opens the whole page on it, with that artist pinned. Once you load your own history, you can choose whether to share a summary.
 
-![The landing page](docs/images/landing.png)
-
-**Your files never leave your browser.** Everything is computed on your device, and it keeps the data until you click *Forget my data* in the settings. The only things looked up online are artist pictures and album covers (from Spotify) and artists' genres (from MusicBrainz and LastFM).
+**Your browser reads your export locally.** It remembers your plays until you choose *Forget my data* in settings. To look up artwork and genres, the app sends artist names, music titles or track IDs to online services. The Community tab explains what you can share separately.
 
 ## The Page
 
@@ -111,13 +109,13 @@ them beside it. Hover for their hours and plays; click to pin. A switch adds eve
 
 ### Community
 
-If you opt in, which you should, the page shares an **anonymous summary** of your listening: your totals, your top 500 artists and tracks with hours, and a weekday × hour grid (which is compressed to make the 'When you listened' view). No timestamps, IP addresses, devices or locations. You can preview exactly what's sent before sharing and remove it any time, both under the settings cog at the right end of the sticky period bar (until you share, a big green share button sits up top too). If you haven't shared, the **Community** tab asks before comparing you with everyone, since that sends your top 50 artists and their hours (nothing is saved). Eventually, the **Community** tab will show how much people listen, the most shared artists and tracks, what time of day everyone listens, etc. But it needs 5 people so I can't really work on it yet---opt in please!!
+Sharing is optional. You can preview the summary before you send it and remove it later in settings. It includes listening totals, up to 500 artists and 500 tracks with hours, and a breakdown by weekday and hour. It leaves out individual play timestamps and locations. If you choose to compare without contributing, the comparison uses your top 50 artists and their hours.
 
 ### PS
 
 - **Colors:** literally the same from day 1 but have served me well. I like riso print and synthwave
 - **How the page works**, the **?** left of the GitHub link, explains every control and lights it up on the page as you hover.
-- **Missing something?** right under the navbar sends a request straight to me, if you have an idea for something you'd want to see. If I reply, you'll see it the next time you open the site on that device
+- **Ask for a graph** below the last row of charts sends a request straight to me, if you have an idea for something you'd want to see. If I reply, you'll see it the next time you open the site on that device
 - **Share cards:** under *Export* in the settings cog, a poster of one artist (or album, song, genre) or of the whole period, as a story or a square, to post
 - **Light or dark:** the page follows your system until you flip the toggle, which it remembers
 
@@ -139,4 +137,4 @@ set in `js/config.js`; its tables and functions are in [`supabase/schema.sql`](s
 The code is MIT licensed (see [LICENSE](LICENSE)).
 
 ## AI Note
-Claude made everything, I understand none of the server or the backend, and I don't know the specifics of the graph backend. I made versions of most of these visualizations on Jupyter notebooks before asking Claude to make an interactive website with them, and it's been growing on that project since.
+I made versions of most of these visualizations in Jupyter notebooks, then asked Claude to turn them into the first interactive version of the site. Since then, I’ve worked with a range of coding agents to build it out. I designed the interactions and tested the builds. The [original artist timeline](rolling_window.py) is my Python work. Coding agents wrote the web app and backend.

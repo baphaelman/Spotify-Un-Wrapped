@@ -69,14 +69,11 @@ const slot = make("div", "gal-open");
 const stage = make("div", "gal-stage");
 stage.setAttribute("aria-hidden", "true");
 
-// "Missing something?", once, right under the period bar: ask for a graph, or make one
+// Give the charts the first screen. Keep feedback after the last row.
 const ask = make("div", "gal-ask");
 // (#left-out: what the graphs leave out of the reader's files, podcasts and audiobooks, when there are any; main.js)
 const leftOut = make("span");
 leftOut.id = "left-out";
-const askText = make("p");
-askText.append(leftOut, "Ask for a graph you'd like to see, or make your own: the site is open source.");
-ask.append(make("h4", "", "Missing something?"), askText);
 const acts = make("div", "gal-ask-actions");
 const req = make("button", "ghost", "Ask for a graph");
 req.type = "button";
@@ -114,7 +111,7 @@ unload.type = "button";
 unload.title = "Every card off screen owes its paint again; the idle paints draw them back one by one";
 unload.addEventListener("click", unloadAll);
 pick.append(layoutPick, clipPick, navPick, unload);
-gallery.append(ask, pick, head, slot, stage);
+gallery.append(leftOut, pick, head, slot, stage, ask);
 // (off only while Visual tweaks is on: off, the page is as chosen)
 const clipped = () => pick.hidden || clipBox.checked;
 
@@ -157,6 +154,8 @@ for (const id of Object.keys(SLUG)) {
     if (tile.hidden === card.hidden) return;
     tile.hidden = card.hidden;
     arrange();
+    // Skip data can arrive after a linked chart has already opened.
+    if (current && !current.tile.hidden) setCrumb(current);
     // (the address named it before its tile showed: fromHash passed it over at load)
     if (!tile.hidden && !current && !flight && location.hash.slice(1) === entry.slug) open(entry, { push: false });
   };
@@ -645,4 +644,10 @@ if (atStart) open(atStart, { push: false });
 export function openFromHash() {
   const x = fromHash();
   if (x && x !== current) open(x, { push: false });
+}
+
+// The visitor explicitly left the data. Don't carry its open chart into the next import.
+export function resetGallery() {
+  land();
+  close({ push: false });
 }

@@ -21,6 +21,13 @@
   <meta name="twitter:card" content="summary_large_image">
   <!-- The theme before anything paints: the one picked with the toggle on this device, else the system's (theme.js) -->
   <script>
+    // Resolve direct links before the first paint. Start the download alongside the chart library.
+    if (new URLSearchParams(location.search).has("sample")) {
+      document.documentElement.dataset.openingSample = "";
+      const preload = document.createElement("link");
+      Object.assign(preload, { rel: "preload", as: "fetch", crossOrigin: "anonymous", href: "sample/history.json.gz" });
+      document.head.append(preload);
+    }
     try { document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); }
     catch { document.documentElement.dataset.theme = "dark"; }
   </script>
@@ -126,6 +133,10 @@
   </header>
 
   <main>
+    <div id="sample-start">
+      <p role="status">Opening the sample dashboard…</p>
+      <a href="./">Back to the timeline</a>
+    </div>
     <!-- Landing: the Time Machine (landing.js) over the author's sample history, over strings the pointer plucks
          (strings.js); then how to get your own data, and the drop zone -->
     <section id="landing" class="landing">
@@ -181,7 +192,7 @@
           <input id="file-input" type="file" multiple accept=".json,.zip">
           <strong>Drop your Spotify data here</strong>
           <span>The <code>my_spotify_data.zip</code> file, its folder, or the <code>Streaming_History_Audio_*.json</code> files</span>
-          <span class="muted small">Your files are read in your browser and never uploaded. Album covers are looked up on Spotify by track ID, which sends none of your listening history. They're remembered on this device until you click “Forget my data”.</span>
+          <span class="muted small">Your browser reads the files and remembers your plays until you choose “Forget my data”. Artwork and genre lookups send music titles, artist names or track IDs. Sharing a listening summary is optional.</span>
         </label>
         <p id="status" class="status" role="status"></p>
         <!-- How far reading the files has got (main.js setStatus) -->

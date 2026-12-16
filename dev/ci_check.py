@@ -146,6 +146,14 @@ try:
     call("Network.setCacheDisabled", cacheDisabled=True)
     call("Emulation.setTimezoneOverride", timezoneId="UTC")
     call("Emulation.setDeviceMetricsOverride", width=1280, height=2000, deviceScaleFactor=1, mobile=False)
+    # Watch from the first frame, including frames before any of the app modules run.
+    call("Page.addScriptToEvaluateOnNewDocument", source="""{
+      window.sawLanding = false;
+      requestAnimationFrame(function check() {
+        if (document.getElementById('landing')?.getClientRects().length) window.sawLanding = true;
+        if (!document.getElementById('dashboard')?.getClientRects().length) requestAnimationFrame(check);
+      });
+    }""")
     call("Page.navigate", url=base + "?sample")
 
     # The dashboard is shown, and the rolling chart has drawn series with data on a canvas that has a size
@@ -175,6 +183,8 @@ try:
           const x = c.getContext("2d"), d = x.getImageData(0, 0, c.width, c.height).data;
           for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; })()"""):
             problems.append("the rolling chart's canvas is blank")
+        if ev("window.sawLanding"):
+            problems.append("the landing page flashed before the sample dashboard")
         # known answers
         try:
             want = expected(sample_path)

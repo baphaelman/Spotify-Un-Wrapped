@@ -208,6 +208,18 @@ button.ghost:hover { background: var(--border); }
 .year-menu [aria-selected="true"]::before { content: "✓"; }
 .year-menu [role="option"]:hover, .year-menu [role="option"]:focus-visible { background: var(--border); outline: none; }
 
+/* Never paint the timeline behind a direct link, even before the modules finish loading. */
+#sample-start, [data-opening-sample] #landing { display: none; }
+[data-opening-sample] .tabs { visibility: hidden; }
+[data-opening-sample]:not(:has(#dashboard:not([hidden]))) #sample-start {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16vh 0;
+}
+#sample-start p { order: -1; margin: 0; font-weight: 500; }
+#sample-start a { font-size: 13px; color: var(--text-secondary); }
+
+/* Keep the unfinished date and empty chart out of the opening animation. */
+.landing:has(#tm-when:empty) > * { visibility: hidden; animation: none; }
+
 /* Landing: the Time Machine (landing.js) over its strings (strings.js), then "Now see yours": the steps and the
    drop zone */
 .landing { position: relative; max-width: 1040px; margin: 0 auto; padding: 6vh 0 2vh; }
@@ -323,9 +335,13 @@ button.ghost:hover { background: var(--border); }
 .sample-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin: 32px 0 0; font-size: 15px; }
 .sample-row button { font-size: 14px; padding: 8px 14px; }
 @media (max-width: 700px) {
-  .landing { padding-top: 3vh; }
+  .landing { padding-top: 2vh; }
+  .tm-title { margin-top: 12px; }
+  .tm-lede { margin-top: 12px; font-size: 15px; }
+  .tm-panel { margin-top: 16px; }
   .tm-strip { height: 130px; }
-  .tm-answer { gap: 16px; }
+  .tm-answer { margin-top: 19px; gap: 12px; }
+  .tm-answer-text { flex: 1 1 180px; }
   .tm-explore { margin-left: 0; }
   .tm-face { width: 76px; height: 76px; }
   .tm-pic { font-size: 28px; }
@@ -333,8 +349,8 @@ button.ghost:hover { background: var(--border); }
   .tm-years span:nth-child(even) { visibility: hidden; }
   .yours { margin-top: 72px; }
   .tm-panel { padding: 10px 10px 12px; }
-  .chart-legend.tm-key { flex-wrap: wrap; }
-  .tm-key .legend-item { font-size: 12px; padding: 3px 8px; }
+  .chart-legend.tm-key { overflow-x: auto; padding-block: 4px; }
+  .tm-key .legend-item { flex-shrink: 0; font-size: 12px; padding: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .tm-win, .tm-dim, .tm-band, .tm-edge, .tm-pic img { transition: none; } }
 /* The show-all box rests while everyone's shown (its title says how to leave an artist out) */
@@ -1008,8 +1024,26 @@ dialog pre {
 .mix-seg.off { pointer-events: none; }
 
 @media (max-width: 600px) {
-  .topbar { flex-wrap: wrap; row-gap: 8px; }
-  .tabs { order: 3; width: 100%; margin: 0; }
+  .topbar { flex-wrap: wrap; gap: 8px; padding-block: 10px; }
+  .topbar h1 { width: 100%; font-size: 21px; gap: 6px; }
+  .topbar .logo { width: 25px; height: 25px; }
+  .tabs { margin: 0; }
+  .tabs .tab { padding-inline: 8px; }
+  .topbar .topbar-actions { gap: 4px; flex-wrap: wrap; }
+  .period-bar { column-gap: 6px; }
+  .period-bar .segmented button { padding-inline: 6px; }
+  .period-bar .period-resize button { padding-inline: 4px; }
+  .period-bar #year-button { min-width: 74px; padding-inline: 6px; gap: 6px; }
+  .period-bar .step { padding-inline: 7px; }
+  .period-bar .period { gap: 3px; }
+  .period-bar .bar-opts .slider { grid-template-columns: auto 72px; }
+  .period-bar .bar-opts { margin-left: 0; }
+  .period-bar .controls { margin-left: auto; }
+}
+@media (max-width: 382px) {
+  .period-bar .view-tabs { width: 100%; }
+  .period-bar .view-tabs button { flex: 1; }
+  .period-bar .bar-opts + .period-resize { margin-left: auto; }
 }
 
 /* Artist chips (the period bar's key) */
@@ -1869,15 +1903,9 @@ button:not(:disabled):active { transform: scale(0.96); }
 .thumb-sun { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .thumb-face, .thumb-face img { transition: none; } }
 
-/* "Missing something?", once above the sections (not while a card is open) */
-.gallery.open .gal-ask { display: none; }
-.gal-ask {
-  margin: 0 0 20px; border: 1px dashed var(--axis); border-radius: 8px; padding: 10px 14px; display: flex;
-  align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--text-secondary);
-}
-.gal-ask h4 { margin: 0; font-size: 14px; color: var(--text-primary); }
-.gal-ask p { margin: 0; }
-.gal-ask-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+#left-out:not(:empty) { display: block; margin-bottom: 16px; font-size: 13px; color: var(--text-secondary); }
+.gallery.open :is(.gal-ask, #left-out) { display: none; }
+.gal-ask-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .gal-ask-actions > * {
   font-size: 12px; padding: 5px 10px; border-radius: 6px; text-decoration: none; color: var(--text-primary);
   background: color-mix(in srgb, var(--text-primary) 7%, transparent); transition: background var(--motion-fade) var(--ease-out);

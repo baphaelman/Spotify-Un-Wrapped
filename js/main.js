@@ -17,7 +17,7 @@ import { askGenres } from "./genres.js";
 import { $, state, startPan, onPan, noun, NOUN, START_WINDOW, RESIZES, extent, shownPlays, hooks, otherLabel, MAX_PINS, look } from "./state.js";
 import { keyedPlays } from "./views.js";
 import "./theme.js"; // its controls wire themselves up
-import { openFromHash } from "./gallery.js"; // (first: it moves the graph cards into the gallery's tiles before anything draws)
+import { openFromHash, resetGallery } from "./gallery.js"; // (first: it moves the graph cards into the gallery's tiles before anything draws)
 import { syncShare } from "./share.js"; // (after the gallery: its menu is in the gallery's header)
 import { openCardMaker } from "./card.js";
 import { paintThumbs, focusThumbs } from "./thumbs.js";
@@ -97,7 +97,7 @@ async function open(plays, sample = false, key = null, left = null) {
   if (state.dim === "genre") startGenres();
 }
 
-// "Missing something?" under the period bar first says what the files had that the graphs leave out (#left-out)
+// Keep the note about omitted audio next to the charts, separate from the feedback link.
 function sayLeftOut(left) {
   const h = (k) => (left?.[k] || 0) / 3.6e6;
   const parts = [["podcasts", h("podcast")], ["audiobooks", h("audiobook")]].filter(([, hours]) => hours >= 1 / 60);
@@ -114,8 +114,18 @@ async function openSample() {
     setStatus("Loading the sample data…");
     await open(await loadSample(), true);
     renderShareState();
+    delete document.documentElement.dataset.openingSample;
   } catch (err) {
     console.error(err);
+    if (document.documentElement.hasAttribute("data-opening-sample")) {
+      $("sample-start").querySelector("p").textContent = "Couldn’t open the sample dashboard.";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Try again";
+      retry.onclick = () => location.reload();
+      $("sample-start").prepend(retry);
+      return;
+    }
     setStatus(err.message, true);
   }
 }
@@ -123,21 +133,26 @@ $("sample-open").addEventListener("click", openSample);
 // The Time Machine's "Explore this month": the sample on that month, on "Inside your top…", as the address
 // ?sample&from=…&to=…&pin=…#inside would open it, without a reload,
 // with that stretch's top artist pinned. It lands inside a graph, so "‹ All graphs" rings twice to show the way out
-setupLanding({
-  async explore(from, to, artist) {
-    const q = new URLSearchParams({ from, to, pin: artist });
-    history.replaceState(history.state, "", `${location.pathname}?sample&${q}#inside`);
-    openFromHash();
-    await openSample();
-    const back = document.querySelector(".gal-back");
-    back?.classList.add("nudge");
-    back?.addEventListener("animationend", () => back.classList.remove("nudge"), { once: true });
-  },
-});
+async function explore(from, to, artist) {
+  const q = new URLSearchParams({ from, to, pin: artist });
+  history.replaceState(history.state, "", `${location.pathname}?sample&${q}#inside`);
+  openFromHash();
+  await openSample();
+  const back = document.querySelector(".gal-back");
+  back?.classList.add("nudge");
+  back?.addEventListener("animationend", () => back.classList.remove("nudge"), { once: true });
+}
+let landingReady = false;
+function ensureLanding() {
+  if (landingReady) return;
+  setupLanding({ explore });
+  landingReady = true;
+}
 
 // Settings say whose data this is: the sample can't be shared, and leaving it forgets nothing
 function syncSample() {
   syncShare();
+  $("tab-you").textContent = state.sample ? "Sample stats" : "Your stats";
   $("share-preview").hidden = state.sample;
   $("reset").textContent = state.sample ? "Use my own data" : "Forget my data";
   $("reset").title = state.sample ? "Leave the sample data and load your own files" : "Forget the data remembered on this device and load new files";
@@ -146,6 +161,7 @@ function syncSample() {
 // Returning visitor: reopen the data remembered on this device, or the sample data if the address asks for it
 (async () => {
   if (wantsSample()) return openSample();
+  ensureLanding();
   const saved = await loadPlays();
   if (!saved || state.plays) return;
   await open(saved.plays, false, saved.key, saved.left);
@@ -190,7 +206,9 @@ $("reset").addEventListener("click", async () => {
   state.dims = new Map();
   $("file-input").value = "";
   clearLink();
+  syncSample();
   showView("you");
+  resetGallery();
 });
 
 // ---------- Views ----------
@@ -206,6 +224,7 @@ function showView(view) {
   $("tab-you").classList.toggle("active", view === "you");
   $("tab-community").classList.toggle("active", view === "community");
   $("landing").hidden = !(view === "you" && !state.plays);
+  if (!$("landing").hidden) ensureLanding();
   $("dashboard").hidden = !(view === "you" && state.plays);
   $("community").hidden = view !== "community";
   // The controls are about the loaded data, so there's nothing to show before an upload

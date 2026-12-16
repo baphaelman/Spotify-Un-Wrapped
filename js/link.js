@@ -62,8 +62,8 @@ export function writeLink(now = false) {
   else timer = setTimeout(write, 250);
 }
 
-// The data's gone: the address keeps only the open graph
+// Restoring the timeline clears the data selection and any open chart.
 export function clearLink() {
   clearTimeout(timer);
-  history.replaceState(history.state, "", location.pathname + location.hash);
+  history.replaceState(null, "", location.pathname);
 }
