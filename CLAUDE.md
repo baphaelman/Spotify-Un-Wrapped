@@ -20,11 +20,12 @@ https://baphaelman.github.io/Spotify-Un-Wrapped/, deployed from `main` by `.gith
 - **Chart palette:** at most 10 categorical colors; color follows the artist, never the rank; "Everyone else" is
   always the gray `--other`.
 - **Big jobs near the limit:** when proposing work that looks too big for what's left of the session's context or
-  the owner's usage, say so and recommend a model and effort for it (e.g. Sonnet for mechanical edits, Opus for chart
-  logic and motion). If the owner agrees, start that fresh session yourself with a brief: the task, the worktree and
-  branch, what's done, what's measured, and what's next. Don't hand the owner a prompt to paste. The fresh session
-  starts in this same environment (this file, the repo, skills), so write only what it can't already see: don't
-  restate rules from here or tell it to read this file.
+  the owner's usage, say so and recommend a model and effort for it, from whichever provider is running (e.g. a
+  cheaper model for mechanical edits, the strongest model for chart logic and motion). If the owner agrees, start
+  that fresh session yourself with a brief: the task, the worktree and branch, what's done, what's measured, and
+  what's next. Don't hand the owner a prompt to paste. The fresh session starts in this same environment (this file,
+  the repo, skills), so write only what it can't already see: don't restate rules from here or tell it to read this
+  file.
 - **Commit when a change seems to work,** without asking: small commits, clear messages. **Don't push unless asked:**
   pushing `main` deploys the live site.
 - **Options the owner passes over stay under "Visual tweaks"** when they need little code of their own: a number goes
@@ -39,15 +40,16 @@ https://baphaelman.github.io/Spotify-Un-Wrapped/, deployed from `main` by `.gith
 
 Several agents work at once, each on its own branch and folder.
 
-- **Start each task with `EnterWorktree`** (a short name, e.g. `artist-search`), unless `git worktree list` shows
-  you're already in one. It branches from local `main` (`worktree.baseRef: head`; `origin/main` lags).
+- **Start each task in your own git worktree branched from local `main`** (a short name, e.g. `artist-search`;
+  `origin/main` lags), unless `git worktree list` shows you're already in one. Claude's `EnterWorktree` is one way to
+  do it (`worktree.baseRef: head` makes it branch from local `main`).
 - **Show every change with a live link.** `python3 dev/harness.py` builds `dev/site/` (re-run after `index.html`
   changes; `css/` and `js/` are linked). Pick a free port from 8766 up (`lsof -i :<port>`; 8765 is the main folder's),
   start `(cd dev/site && python3 -m http.server <port> >/dev/null 2>&1 &)`, check it with `curl -sI`, and send
   `http://localhost:<port>/test.html` (loads the owner's history; hash actions like `#hours`, `#community`, `#n5` are
   in `dev/harness.py`) with one line on what to look at. Keep the server and port while the owner reviews.
-- **"Merge" (or "merge and push") means the `merge` skill:** rebase, check, merge from the main checkout, clean up.
-  Only on the owner's say-so.
+- **"Merge" (or "merge and push") means the steps in `docs/merging.md`:** rebase, check, merge from the main checkout,
+  clean up. Only on the owner's say-so.
 - **Quick tweak mode** ("tweaker", copy, spacing, sizes, a color): edit, commit, reply with the link. No screenshots or
   exploration; read only the lines you change. If it turns out to touch chart logic or motion, treat it as a normal change.
 
