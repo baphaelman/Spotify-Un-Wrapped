@@ -455,9 +455,10 @@ function paintTicks() {
 
 // Rebuilt when the period, the view, the hidden items or the measure change; otherwise the rows just follow.
 // A drag of the period window repaints every frame, and a long period takes tens of ms to rebuild, so rebuilds come
-// at most once per REBUILD_MS (the last one always runs)
-const REBUILD_MS = CHASE_MS;
-let lastBuild = 0, rebuildTimer = 0;
+// at most once per REBUILD_MS (the last one always runs). A cheap rebuild comes sooner: the work gets about an eighth of
+// the time, so a short period follows the window closely, and a long one never costs more than before
+const REBUILD_MS = CHASE_MS, REBUILD_MIN_MS = 90, REBUILD_SHARE = 8;
+let lastBuild = 0, buildCost = 0, rebuildTimer = 0;
 export function paintRace() {
   const card = $("race-card");
   if (!state.plays || putOff(card, () => paintRace())) return;
@@ -476,7 +477,7 @@ export function paintRace() {
     ? `${words.who} was on top through the period, by hours played since its start`
     : `${words.who} was on top through the period, by hours played in the ${recent} days up to each day`;
   clearTimeout(rebuildTimer);
-  const wait = lastBuild + REBUILD_MS - performance.now();
+  const wait = lastBuild + Math.min(REBUILD_MS, Math.max(REBUILD_MIN_MS, buildCost * REBUILD_SHARE)) - performance.now();
   if (built && built.key !== buildKey() && wait > 0) rebuildTimer = setTimeout(paintRace, wait);
   else if (rebuild() || drawnKey !== built.key) {
     drawnKey = built.key; // (the thumbnail may have built them while the card was away)
@@ -501,8 +502,10 @@ function rebuild() {
   const key = buildKey();
   if (built?.key === key) return false;
   const { lo, hi } = state.range;
+  const t0 = performance.now();
   const frames = build(lo, hi);
   lastBuild = performance.now();
+  buildCost = lastBuild - t0;
   const samePeriod = built?.lo === lo && built?.hi === hi;
   // Playing from the start skips the days before anything was played
   const first = frames.findIndex((f) => f.list.length);
