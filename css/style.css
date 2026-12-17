@@ -914,7 +914,7 @@ button.ghost:hover { background: var(--border); }
 .grid-2 .card { margin-bottom: 16px; }
 
 /* Top lists: an HTML table-like list with inline bars, so every value is readable without hover */
-.toplist { list-style: none; margin: 12px 0 0; padding: 0; }
+.toplist { list-style: none; margin: 12px 0 0; padding: 0; position: relative; } /* (a row that drops out fades where it was, lists.js) */
 .toplist li {
   display: grid;
   grid-template-columns: 2ch 1fr auto;

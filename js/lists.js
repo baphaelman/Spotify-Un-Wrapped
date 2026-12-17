@@ -4,6 +4,7 @@
 // its bar and number tween, and one that is new rises in with its bar growing from nothing.
 
 import { MORPH_MS, STAGGER_MS, STAGGER_MAX_MS, EASE_IN_OUT, dur, flip, tweenNumber } from "./motion.js";
+import { follow } from "./state.js";
 
 // A value's leading number ("1,204 plays", "3.5 h"), so it can count to its next value. Whole numbers are grouped in
 // the reader's locale ("1.204" in German, "1 204" in French) and decimals have one digit (format.js), so a separator
@@ -19,28 +20,55 @@ const formatCount = ({ dec, point, suffix }) => (n) => {
   return (+whole).toLocaleString() + (dec ? point + frac : "") + suffix;
 };
 
-export function renderList(ol, rows) {
-  const old = new Map([...ol.children].filter((li) => li._key != null).map((li) => [li._key, li]));
+const MAX_FADING = 120;
+// How wide a row's bar is on screen right now, as a share of its full width: partway through its animation that's
+// between where it started and where it is going (the animation's own eased progress), once it's done, where it went
+const shownFrac = (li) => {
+  const p = li._barAnim?.effect?.getComputedTiming().progress;
+  return p == null ? li._frac : li._from + (li._frac - li._from) * p;
+};
+
+// tier: { ms, ease } the rows move on (state.js follow: a drag of the period window chases, anything else morphs).
+// Every move starts from what is on screen: a bar and a number interrupted by the next render carry on from where
+// they got to, not from where they were heading. A row that drops out stays where it was and fades, so it never
+// vanishes in one frame (the ol is positioned, style.css .toplist).
+export function renderList(ol, rows, tier = follow()) {
+  const old = new Map([...ol.children].filter((li) => li._key != null && !li._leaving).map((li) => [li._key, li]));
   const before = new Map([...old].map(([k, li]) => [k, li.getBoundingClientRect()]));
+  const fading = [...ol.children].filter((li) => li._leaving);
+  const total = dur(tier.ms);
   const els = new Map();
   const lis = rows.map((r, i) => {
     const li = makeRow(r, i);
     if (!els.has(li._key)) els.set(li._key, li);
 
     const was = old.get(li._key);
-    const total = dur(MORPH_MS);
     if (total) {
-      li._bar.animate([{ width: `${(was?._frac ?? 0) * 100}%` }, { width: `${li._frac * 100}%` }], {
-        duration: total, delay: was ? 0 : Math.min(i * STAGGER_MS, STAGGER_MAX_MS), easing: EASE_IN_OUT.css, fill: "backwards",
+      li._from = was ? shownFrac(was) : 0;
+      li._barAnim = li._bar.animate([{ width: `${li._from * 100}%` }, { width: `${li._frac * 100}%` }], {
+        duration: total, delay: was ? 0 : Math.min(i * STAGGER_MS, STAGGER_MAX_MS), easing: tier.ease.css, fill: "backwards",
       });
       if (was?._count && li._count && was._count.suffix === li._count.suffix) {
-        tweenNumber(li._val, li._count.n, { from: was._count.n, format: formatCount(li._count) });
+        const from = was._val._num ?? was._count.n;
+        cancelAnimationFrame(was._val._raf);
+        tweenNumber(li._val, li._count.n, { from, format: formatCount(li._count), ms: tier.ms, ease: tier.ease.js });
       }
     }
     return li;
   });
-  ol.replaceChildren(...lis);
-  flip(before, els);
+  const box = ol.getBoundingClientRect();
+  const leavers = [...old].filter(([k]) => !els.has(k)).map(([k, li]) => {
+    const r = before.get(k), o = getComputedStyle(li).opacity;
+    li.getAnimations().forEach((a) => a.cancel()); // (a glide in flight: the row's place is its place on screen now)
+    cancelAnimationFrame(li._val._raf);
+    li._leaving = true;
+    Object.assign(li.style, { position: "absolute", margin: "0", left: `${r.left - box.left}px`, top: `${r.top - box.top}px`, width: `${r.width}px`, pointerEvents: "none" });
+    if (total) li.animate({ opacity: [o, 0] }, { duration: total, easing: tier.ease.css, fill: "forwards" }).finished.then(() => li.remove(), () => {});
+    return li;
+  });
+  const keep = fading.slice(Math.max(0, fading.length + leavers.length - MAX_FADING)); // (a long drag never piles up more than this)
+  ol.replaceChildren(...lis, ...keep, ...(total ? leavers : []));
+  flip(before, els, { ms: tier.ms, easing: tier.ease.css });
 }
 
 // Adds rows to the end of a list (the next chunk of a long one): they rise in, staggered, their bars growing
