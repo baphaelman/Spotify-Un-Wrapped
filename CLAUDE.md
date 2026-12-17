@@ -79,7 +79,7 @@ All in `js/` unless noted; each file's own comments have the details.
 - `views.js`: plays as each view sees them (`keyedPlays`). `genres.js`, `families.js`: the Genres view's data.
 - `every.js`: "Every play" and "Every day", drawn on their own canvas (per-artist `Path2D`s, eased looks, crossfades).
 - `gallery.js`: the dashboard as a gallery: each graph a tile in its section (`SECTIONS`, rows packed by `pack`), a
-  tile opening its card by a flight from the thumbnail to the card's plot (`flightAnims`, `PLOT`) and back.
+  tile opening its card by a flight from the thumbnail to the card's plot (`flightAnims`, `PLOT`) and back. The open view is exactly one screen (the owner's choice over a slimmer bar or a side panel): `FIT` gives each card's plot the height left under the bar, as `--fit-h` (`fitH`, `refit` in `state.js`), per window size and in the stage too; the mix keeps its size and All your … scrolls.
   `thumbs.js`: the tiles' own thumbnails (`THUMBS`), drawn from one digest of the period, and `STRETCH`, how well
   each looks a column and a half wide. `arrivals.js`: `ARRIVALS`, per card, how its thumbnail becomes its plot in the
   flight (a card with one flies solid; one without crossfades).
@@ -142,7 +142,7 @@ One set of timings in `js/motion.js`, mirrored as `--motion-*` / `--ease-*` in `
   `--dim-item*` tokens. Applies to every graph, chip, row, card and the mix bar.
 - **Graph cards keep their size.** A setting in the navbar (artist count, hiding or pinning an artist, the period, the
   view) must never move the reader up or down the page: a card's contents re-fit inside a constant height (rows thin
-  or thicken, newcomers open where they go, leavers close) instead of the card growing or shrinking.
+  or thicken, newcomers open where they go, leavers close) instead of the card growing or shrinking. A fitted card's height comes from the window (gallery.js `FIT`), not the data.
 - **Staggers** step `STAGGER_MS` (18) up to `STAGGER_MAX_MS` (240). **Reduced motion:** wrap JS durations in `dur()`
   and give CSS animations a `prefers-reduced-motion` entry.
 

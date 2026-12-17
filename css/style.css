@@ -1758,7 +1758,7 @@ button:not(:disabled):active { transform: scale(0.96); }
 /* Under "So far" it isn't used: it lifts away to nothing, keeping its room so the bars below stay put */
 .slider.tav-window.race-window.off { opacity: 0; transform: translateY(-6px); visibility: hidden; pointer-events: none; transition: opacity var(--motion-grow) var(--ease-out), transform var(--motion-grow) var(--ease-out), visibility 0s var(--motion-grow); }
 @media (prefers-reduced-motion: reduce) { .race-window { transition: none; } }
-.race-stage { --race-row: 34px; --race-val: 64px; --race-axis: 16px; position: relative; margin-top: 4px; padding-top: var(--race-axis); height: calc(var(--n, 8) * var(--race-row) + var(--race-axis)); overflow: hidden; transition: height var(--motion-morph) var(--ease-in-out); }
+.race-stage { --race-row: 34px; --race-val: 64px; --race-axis: 16px; position: relative; margin-top: 4px; padding-top: var(--race-axis); height: calc(var(--n, 8) * var(--race-row) + var(--race-axis)); overflow: hidden; transition: height var(--motion-morph) var(--ease-in-out), --race-row var(--motion-morph) var(--ease-in-out); }
 .race-rows { list-style: none; margin: 0; padding: 0; position: relative; height: 100%; overflow: hidden; }
 /* The scale lines share the rows' columns, so a line at h hours sits where a bar of h hours ends */
 .race-scale { position: absolute; inset: 0; display: grid; grid-template-columns: 2.5ch minmax(0, 200px) 1fr; gap: 10px; padding: 0 8px; pointer-events: none; }
@@ -1960,8 +1960,17 @@ button:not(:disabled):active { transform: scale(0.96); }
 
 /* The open view: one card at full size under its header */
 .gal-head { display: none; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 13px; }
-/* (tall enough that the open card can always be scrolled up under the bar, where its flight lands it) */
-.gallery.open .gal-open { min-height: 100vh; }
+/* One screen: from under the header to the screen's bottom (gallery.js fitRoom), so the page ends there, scrolled
+   under the bar where the flight lands the card; a card taller than that (All your …, or a short screen) runs on */
+/* (clipped below: a hover card at rest under the plot, faded out, mustn't stretch the page past the screen) */
+.gallery.open .gal-open { min-height: var(--gal-open-h, 100vh); display: flow-root; overflow-x: visible; overflow-y: clip; }
+main:has(.gallery.open) { padding-bottom: 0; }
+/* The plots that fill it: --fit-h, worked out per window size (gallery.js FIT; every.js, skips.js, sunburst.js and the
+   hours strip read it themselves) */
+.card.fit :is(#chart-rolling, #chart-rank, #chart-discovery, #chart-monthly, #chart-clock, #chart-rolling-hours) { height: var(--fit-h); }
+/* The race's rows share it, 22 to 48px each, thinning or thickening as their count changes */
+@property --race-row { syntax: "<length>"; inherits: true; initial-value: 34px; }
+.card.fit .race-stage { --race-row: clamp(22px, (var(--fit-h) - var(--race-axis)) / var(--n, 8), 48px); }
 /* A wide graph across the whole row (gallery.js pack): a taller thumbnail */
 .gal-tile.hero .gal-thumb { flex-basis: 180px; }
 /* The layout choice (a Visual tweak) */

@@ -15,7 +15,7 @@
 // the item (the chart's palette slots); a slice under an item takes its color, lighter the deeper it lies. Hovering
 // lights the item everywhere on the page, pins show as in every graph (litLook), and the hidden ones are left out.
 
-import { $, state, noun, NOUN, shownPlays, putOff, hooks, OTHER, otherLabel } from "./state.js";
+import { $, state, noun, NOUN, shownPlays, putOff, hooks, OTHER, otherLabel, fitH, refit } from "./state.js";
 import { tune } from "./tune.js";
 import { focusArtist } from "./charts.js";
 import { ENTER_MS, MORPH_MS, dur, easeInOut, easeOut, litLook } from "./motion.js";
@@ -26,7 +26,7 @@ const SVGNS = "http://www.w3.org/2000/svg";
 const TAU = Math.PI * 2;
 const SEP = "\u0000"; // between the names in a node's id, its path from the root
 const REST = SEP + "\u0001"; // after a parent's id, its "Other …"
-const MAX_SIZE = 560; // px, the circle's widest
+const MAX_SIZE = 560; // px, the circle's widest, unless the gallery's open view fits it (fitH: as tall as that)
 const HOLE = 0.22; // the middle circle's radius, as a share of the whole
 const GAP = 1; // px of surface on each side of a slice
 let gap = GAP; // (its thumbnail's, in the gallery's flight: a pixel there, wider here)
@@ -382,6 +382,11 @@ const pt = (a, r) => `${(r * Math.sin(a)).toFixed(2)},${(-r * Math.cos(a)).toFix
 // at angle a: a circle up to the outer ring's inside (ring.now, which moves with the rings), and from there out to the
 // box. Off, edge is null and everything is round.
 let R = 0;
+// A new fit (the window's height changed): drawn again at once at its new size
+refit["sunburst-card"] = () => {
+  edge = null;
+  if (!raf) draw();
+};
 let edge = null; // { W, l, r, t, b, corners }: px from the middle to the box's sides, and its corners' angles
 const ring = { from: null, to: null, now: null };
 function measure(W) {
@@ -579,7 +584,7 @@ function draw() {
   const el = $("sunburst");
   const W = el.clientWidth;
   if (!W || !svg) return;
-  const H = Math.min(W, MAX_SIZE);
+  const H = Math.min(W, fitH(el) ?? MAX_SIZE);
   // (in the gallery's flight, the circle is the thumbnail's, lower down and to the right: fly, from arriveSunburst)
   const c = fly?.c ?? 1;
   svg.setAttribute("viewBox", `${(-W / 2 - (fly ? fly.dx * (1 - c) : 0)).toFixed(2)} ${(-H / 2 - (fly ? fly.dy * (1 - c) : 0)).toFixed(2)} ${W} ${H}`);

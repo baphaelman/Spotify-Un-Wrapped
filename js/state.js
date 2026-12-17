@@ -159,6 +159,13 @@ export function endPan() {
 // Set by main.js at startup (renderAll, renderDependents, paintArtistKey, openPart, paintSunburst, paintRankRace)
 export const hooks = {};
 
+// The gallery's open view is one screen tall (gallery.js fitCards): a card whose plot grows to fill it carries the
+// plot's height as --fit-h (px), the same in the stage and open, worked out per window size. fitH reads it (null: the
+// plot keeps its own height). refit[card id]: how a plot that sets its own height redraws for a new one (an ECharts
+// plot sized by the variable in css/style.css follows its box by itself)
+export const fitH = (el) => parseFloat(el?.closest?.(".card")?.style.getPropertyValue("--fit-h")) || null;
+export const refit = {};
+
 // Cards well off screen aren't redrawn on every change (each step of a drag of the period window, a sweep), only as
 // they come back near the screen: the latest paint asked for while a card is away is kept, and run as the card comes
 // within half a screen of view, before it shows. `putOff(card, paint)` returns true when it kept the paint for

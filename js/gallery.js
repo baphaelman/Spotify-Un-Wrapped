@@ -2,6 +2,9 @@
 // opens its card in the grid's place at full size, the bar kept above it; ‹ › (or the arrow keys) step through the
 // graphs, "All graphs" (or Esc, or Back) returns.
 //
+// The open view is one screen: the page ends at the screen's bottom, and most graphs grow (or shrink) to fill it
+// (fitRoom). Their height is worked out per window size, in the stage too, so opening one never resizes it.
+//
 // The cards wait in a stage off screen, always --gal-w wide, so putOff (state.js) holds their paints while the grid
 // shows: a drag of the period redraws the thumbnails and the rolling chart's data, not thirteen full graphs. Opening
 // one moves it into view at the same width (no chart resizes) and its held paint runs. The grid, likewise, moves off
@@ -13,7 +16,7 @@
 // Closing is the same in reverse, into the tile. A flight turned back midway (Esc while it opens) reverses from where
 // it is.
 
-import { $, bringBack, owes, prefer, holdIdle, onOwedChange, unloadAll, hooks } from "./state.js";
+import { $, bringBack, owes, prefer, holdIdle, onOwedChange, unloadAll, hooks, fitH, refit } from "./state.js";
 import { ENTER_MS, MORPH_MS, STAGGER_MS, STAGGER_MAX_MS, EASE_OUT, EASE_IN_OUT, EASE_GENTLE, dur, flip } from "./motion.js";
 import { addThumb, paintThumbs, paintThumb, comingBack, STRETCH } from "./thumbs.js";
 import { ARRIVALS } from "./arrivals.js";
@@ -257,6 +260,67 @@ function fit() {
 }
 fit();
 new ResizeObserver(fit).observe(gallery.closest("main"));
+
+// ---------- Fitting: the open view's height ----------
+// The open view is the screen under the bar (stuck to the top) and the view's header, down to the screen's bottom
+// (--gal-open-h; the page's own bottom padding goes while a card is open), so the page doesn't scroll on past the
+// graph. A card in it fills it, less its margin under it (room): each card below has its plot (el, the element its
+// words and controls sit around) take what they leave, between min and max px. The plot's height is the card's
+// --fit-h (state.js fitH), set in the stage as in the open view, so opening a card never resizes it; a card's words
+// changing (a key wrapping onto a second line) re-fit its plot inside the same height. Under min, the card is taller
+// than the screen and the page scrolls just to its end. Not here: the mix (its bar keeps its height) and All your …
+// (a list the page scrolls).
+const FIT = {
+  "rolling-card": { el: "#chart-rolling", min: 220 },
+  "rank-card": { el: "#chart-rank", min: 220 },
+  "discovery-card": { el: "#chart-discovery", min: 220 },
+  "raster-card": { el: "#chart-raster", min: 220 },
+  "hours-card": { el: ".strip-frame", min: 200 },
+  "monthly-card": { el: "#chart-monthly", min: 180, max: 600 },
+  // (a band chart of the day's 24 hours: taller than this reads as stretched)
+  "clock-card": { el: "#chart-clock", min: 160, max: 400 },
+  // (a circle, no wider than the card)
+  "sunburst-card": { el: "#sunburst", min: 260, max: (card) => card.querySelector("#sunburst").clientWidth },
+  // (these take what they need of it: every.js, its boxes no taller than the Visual tweak allows; the race, its rows
+  // 22 to 48px thick, css/style.css; skips.js, its bars 10 to 28px)
+  "calendar-card": { el: "#chart-calendar", min: 0 },
+  "race-card": { el: "#race-stage", min: 0 },
+  "skips-card": { el: "#skips-list", min: 0 },
+};
+let room = 0;
+function fitRoom() {
+  // (the header measured as it shows: hidden while the grid shows)
+  const was = head.style.display;
+  head.style.display = "flex";
+  const headH = head.offsetHeight + parseFloat(getComputedStyle(head).marginBottom);
+  head.style.display = was;
+  const barH = bar.getBoundingClientRect().height;
+  if (!barH) return; // (the dashboard isn't showing yet)
+  const open = Math.floor(innerHeight - barBottom() - 8 - headH);
+  gallery.style.setProperty("--gal-open-h", `${open}px`);
+  room = open - parseFloat(getComputedStyle($("mix-card")).marginBottom);
+  for (const id of Object.keys(FIT)) fitCard($(id));
+  // (a resize while a card is open keeps it where it was, under the bar)
+  if (current && !flight && gallery.classList.contains("open")) scrollToOpen();
+}
+function fitCard(card) {
+  const f = FIT[card.id], el = card.querySelector(f.el);
+  const H = card.offsetHeight;
+  if (!room || !H || !el) return;
+  const max = typeof f.max === "function" ? f.max(card) : f.max ?? Infinity;
+  const h = Math.round(Math.max(f.min, Math.min(max, room - (H - el.offsetHeight))));
+  if (Math.abs((fitH(card) ?? 0) - h) < 1) return;
+  card.style.setProperty("--fit-h", `${h}px`);
+  card.classList.add("fit");
+  refit[card.id]?.();
+}
+// Again for a new window height (at most once a frame), a new bar height, or a card's words resizing it
+let fitRaf = 0;
+const fitSoon = () => fitRaf || (fitRaf = requestAnimationFrame(() => ((fitRaf = 0), fitRoom())));
+addEventListener("resize", fitSoon);
+new ResizeObserver(fitSoon).observe(bar);
+const cardWatch = new ResizeObserver((es) => es.forEach((e) => fitCard(e.target)));
+for (const id of Object.keys(FIT)) cardWatch.observe($(id));
 
 // ---------- Opening and closing ----------
 let current = null;

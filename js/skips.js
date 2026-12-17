@@ -10,11 +10,13 @@
 import { flip, tweenNumber, dur, MORPH_MS, EASE_IN_OUT } from "./motion.js";
 import { tune } from "./tune.js";
 import { fmtHours } from "./format.js";
-import { putOff } from "./state.js";
+import { putOff, fitH, refit } from "./state.js";
 
 const OTHER = "Everyone else";
 const ROOM = 11; // rows the horizontal list has room for: the most artists and Everyone else
 const ROOM_BAR = 14; // the bar thickness its height is measured at, whatever the set thickness
+// Fitted to the gallery's open view (fitH), the list takes the room there, as if its bars were 10 to 28px thick
+const FIT_BARS = [10, 28];
 
 const $ = (id) => document.getElementById(id);
 
@@ -65,6 +67,8 @@ function makeRow(name) {
 // name), periodLabel, reasons (name -> aggregate.itemTotals entry over the period, or null when the plays don't say
 // why they began and ended), reasonsLost (they would, once the files are read again), other (add a row for every
 // artist not shown, this card's own toggle)
+// A new fit (the window's height changed): the rows re-fit
+refit["skips-card"] = () => ctx && updateSkips(ctx);
 export function updateSkips(next) {
   ctx = next;
   const card = $("skips-card");
@@ -84,9 +88,10 @@ export function updateSkips(next) {
   if (ctx.reasons && ctx.other) totals.set(OTHER, othersOf(ctx.reasons, new Set(ctx.names)));
   const names = ctx.reasons ? [...ctx.names, ...(ctx.other ? [OTHER] : [])].filter((n) => !ctx.hidden.has(n) && totals.get(n)?.plays) : [];
   const horizontal = tune.skipsLook !== 1;
-  // Horizontal, the list keeps one height (room for 10 artists and Everyone else at 14px bars): rows share it,
-  // gliding to their new place and size, so the card never moves the page
-  const H = ctx.reasons ? ROOM * (ROOM_BAR + 6) : 0;
+  // Horizontal, the list keeps one height (room for 10 artists and Everyone else at 14px bars, or what the gallery's
+  // open view has): rows share it, gliding to their new place and size, so the card never moves the page
+  const fit = fitH(list);
+  const H = !ctx.reasons ? 0 : fit ? Math.max(ROOM * (FIT_BARS[0] + 6), Math.min(fit, ROOM * (FIT_BARS[1] + 6))) : ROOM * (ROOM_BAR + 6);
   list.style.height = horizontal ? `${H}px` : "";
   const h = names.length ? H / names.length : 0;
   const oldNames = [...rows.keys()];

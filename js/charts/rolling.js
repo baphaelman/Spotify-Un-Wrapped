@@ -2,7 +2,7 @@
 // hooks the rest of the page follows them by. Read docs/rolling-chart.md before changing this file.
 
 import { FADE_MS, MORPH_MS, EASE_IN_OUT, drawnShapes, setOptionFaded, easeInOut, travel, dur, litLook, isLitLook, tweenNumber } from "../motion.js";
-import { shownName, putOff, owes, pan, onPan, endPan } from "../state.js";
+import { shownName, putOff, owes, pan, onPan, endPan, fitH, refit } from "../state.js";
 import { tune } from "../tune.js";
 import { tokens, mix } from "../colors.js";
 import { fmtHoursRound } from "../format.js";
@@ -57,10 +57,10 @@ export function linkStrip(el, strip) {
 // The strip as ridgelines (the card's "Separate artists"): each artist's line on a baseline of its own, in rank order
 // from the top, each tune.ridgeGap px above the one below or more for a tall one below it (ridgeLayout), on one shared
 // scale that keeps every peak in range on the plot (the tallest at least RIDGE_PEAK px, the strip growing if it
-// must). The y axis then counts pixels up from the bottom baseline. Same series as the lines, so switching morphs point
+// must; fitted to the gallery's open view, fitH, the strip keeps its height and the scale fits it). The y axis then counts pixels up from the bottom baseline. Same series as the lines, so switching morphs point
 // by point; the plot keeps its height and the bottom baseline is the lines' floor, so the bottom line stays put.
 const ridged = new WeakSet();
-const STRIP_H = 400; // the strip's height as lines (.chart.strip in css/style.css)
+const STRIP_H = 400; // the strip's height as lines (.chart.strip in css/style.css), unless the gallery fits it (fitH)
 const STRIP_TOP = 14, STRIP_BOTTOM = 28, RIDGE_PEAK = 90, RIDGE_LEFT = 150;
 const NAME_H = 16, NAME_PITCH = 18; // the strip's names (.ridge-name), and their spacing as lines (or the ridges', if closer)
 export function setRidges(strip, on) {
@@ -73,6 +73,15 @@ export function setRidges(strip, on) {
   const [fd, fn, fsl] = st.final ?? [d, n, sl];
   renderRolling(strip, fd, fn, w, currentZoom(strip), m, o, dur(MORPH_MS), p, fsl, sm);
 }
+// A new fit (the window's height changed): the strip redraws at once at its new height
+refit["hours-card"] = () => {
+  const strip = document.getElementById("chart-rolling-hours");
+  const st = rollingState.get(strip);
+  if (!st?.args) return;
+  const [d, n, w, , m, o, p, sl, sm] = st.args;
+  const [fd, fn, fsl] = st.final ?? [d, n, sl];
+  renderRolling(strip, fd, fn, w, currentZoom(strip), m, o, 0, p, fsl, sm);
+};
 
 // Places names in the order given (top to bottom) at least `gap` apart, each as near its target y as that allows
 // (the least-squares fit, by pooling neighbours that crowd), within [lo, hi]
@@ -96,7 +105,7 @@ function nudge(want, gap, lo, hi) {
 // (px per hour). Each ridge stands tune.ridgeGap above the one below it or, if more, tune.ridgeFollow of that one's
 // peak, so a tall ridge lifts the ones above it clear rather than covering them. The scale is the largest that keeps
 // every peak on the plot; with an even gap (ridgeFollow 0), the tallest peak from the top baseline.
-function ridgeLayout(rows, peaks, minH) {
+function ridgeLayout(rows, peaks, minH, fixed = false) {
   const g = tune.ridgeGap, f = tune.ridgeFollow;
   const max = Math.max(0.1, ...rows.map((n) => peaks.get(n) ?? 0));
   const place = (k) => {
@@ -110,7 +119,7 @@ function ridgeLayout(rows, peaks, minH) {
     }
     return { at, top };
   };
-  const h = Math.max(minH, place(RIDGE_PEAK / max).top);
+  const h = fixed ? minH : Math.max(minH, place(RIDGE_PEAK / max).top);
   // (the top only grows with the scale)
   let lo = 0, hi = h / max;
   for (let i = 0; i < 40; i++) {
@@ -928,7 +937,8 @@ export function renderRolling(el, data, names, window, zoom, mode = "share", has
   // As lines, the strip lists the same names in the same order, packed up from the plot's floor, NAME_PITCH apart or
   // the ridges' gap if that's closer: switching only spreads them up from the bottom one, if at all. A hidden artist has no row or name, as if it weren't there.
   // As lines the strip sets its own axis top (the tallest shown line in range). The plot is as tall either way.
-  const LINES_H = STRIP_H - STRIP_TOP - STRIP_BOTTOM;
+  const fitted = isStrip ? fitH(el) : null;
+  const LINES_H = (fitted ?? STRIP_H) - STRIP_TOP - STRIP_BOTTOM;
   let ridgeBase = null, ridgeK = 0, plotH = LINES_H;
   const order = (artistCtx?.el === el && artistCtx.rows) || artistsOf(names, hasOther);
   const nameRows = isStrip && !share ? order.filter((n) => names.includes(n) && visible(names.indexOf(n)) && !fading(names.indexOf(n))) : [];
@@ -937,19 +947,19 @@ export function renderRolling(el, data, names, window, zoom, mode = "share", has
   const heldPeaks = artistCtx?.el === el && artistCtx.yMax != null && prev?.ridgePeaks;
   const peaks = !isStrip || share ? null
     : heldPeaks ? new Map(names.map((n, s) => [n, heldPeaks.get(n) ?? linePeak(data, s, window, inRange)])) : peaksOf(data, inRange);
-  const lay = peaks && ridgeLayout(nameRows, peaks, LINES_H);
+  const lay = peaks && ridgeLayout(nameRows, peaks, LINES_H, !!fitted);
   if (lay) plotH = lay.h;
   if (ridge) {
     // Where an artist without a row will stand: in the artist change's next step, or once shown. (Baselines count up
     // from the floor, which moves by as much as the plot's height changes.)
     const next = artistCtx?.el === el && artistCtx.next;
     const nextLay = next ? ridgeLayout(next.rows.filter((n) => names.includes(n) && visible(names.indexOf(n))),
-      peaksOf(next.data, Number.isFinite(next.zoom?.[0]) ? next.zoom : inRange), LINES_H) : null;
+      peaksOf(next.data, Number.isFinite(next.zoom?.[0]) ? next.zoom : inRange), LINES_H, !!fitted) : null;
     const landing = (n, s) => {
       if (s === otherIdx) return null;
       if (nextLay?.at.has(n)) return nextLay.at.get(n) - (nextLay.h - plotH);
       const list = order.includes(n) ? order : names;
-      const L = ridgeLayout(list.filter((m) => lay.at.has(m) || m === n), peaks, LINES_H);
+      const L = ridgeLayout(list.filter((m) => lay.at.has(m) || m === n), peaks, LINES_H, !!fitted);
       return L.at.get(n) - (L.h - plotH);
     };
     ridgeBase = names.map((n, s) => lay.at.get(n) ?? (fading(s) ? prev?.ridgeAt?.get(n) : null) ?? landing(n, s) ?? 0);

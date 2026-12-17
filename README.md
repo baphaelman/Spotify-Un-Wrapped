@@ -33,7 +33,7 @@ All the stats generated throughout the page depend on the period you select in t
 
 ### The gallery
 
-The graphs sit in a gallery under the navbar, in three groups: **Your top**, **Over time** and **How you listen**. Each tile is a live thumbnail of its graph; click one and it flies open into the full graph, with ‹ › (or the arrow keys) to step through the rest and *All graphs* to fly back. The share button in an open graph's header downloads it as an image (with the period and the site's name under it) or copies a link to it.
+The graphs sit in a gallery under the navbar, in three groups: **Your top**, **Over time** and **How you listen**. Each tile is a live thumbnail of its graph; click one and it flies open into the full graph, with ‹ › (or the arrow keys) to step through the rest and *All graphs* to fly back. An open graph takes exactly one screen under the navbar: most graphs grow or shrink to fill your window (the mix bar, the race's rows, Skips and picks and Every day only up to a point, so they don't look stretched), and only *All your artists*, a long list, scrolls. The share button in an open graph's header downloads it as an image (with the period and the site's name under it) or copies a link to it.
 
 The address keeps up with the page: the view, the period, the artist count, your pins and the open graph are all in the link, so reloading or saving a link brings you back to exactly that. It's your data the link looks at, though, so someone else opening it sees their own listening that way, unless it's a link from the sample data (those show anyone the same page).
 
@@ -83,7 +83,7 @@ Everyone you found in the period. Each dot is an artist (or album, or track, fol
 
 The same data as the Top Artists View, but not stacked nor normalized. More about seeing your listening time than an artist breakdown.
 
-The names are listed at the left, each level with where its line starts at the left edge (nudged apart where those meet), before a dash of its color: hover one to light its line, click to pin it. By default the lines are spread into ridgelines beside their names: each one's hours on its own baseline, all on one shared scale, with more room above a ridge that peaks high so it doesn't bury the ones above it, so you can see when each one came and went without the lines piling up (a small bar at the right edge gives that scale in hours per week); flip the **Separate artists** switch (or albums, tracks, genres) off to put them back on one scale as plain lines. Hovering anywhere lists everyone's hours that week, biggest first.
+The names are listed at the left, each level with where its line starts at the left edge (nudged apart where those meet), before a dash of its color: hover one to light its line, click to pin it. By default the lines are spread into ridgelines beside their names: each one's hours on its own baseline, all on one shared scale, with more room above a ridge that peaks high so it doesn't bury the ones above it (all fitted into the card's height), so you can see when each one came and went without the lines piling up (a small bar at the right edge gives that scale in hours per week); flip the **Separate artists** switch (or albums, tracks, genres) off to put them back on one scale as plain lines. Hovering anywhere lists everyone's hours that week, biggest first.
 
 ![Hours per week](docs/images/hours.png)
 

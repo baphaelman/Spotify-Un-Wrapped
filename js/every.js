@@ -6,7 +6,7 @@
 
 import * as agg from "./aggregate.js";
 import { FADE_MS, CHASE_MS, ENTER_MS, MORPH_MS, EASE_IN_OUT, EASE_OUT, dur, litLook, isPinLook } from "./motion.js";
-import { shownName, OTHER } from "./state.js";
+import { shownName, OTHER, fitH, refit } from "./state.js";
 import { tune } from "./tune.js";
 import { tokens, mix } from "./colors.js";
 import { esc, fmtH, MON } from "./format.js";
@@ -41,6 +41,25 @@ function setup(el, draw, pick) {
   }).observe(el);
   pointer(v);
   return v;
+}
+
+// The two cards' heights: Every play's fills the gallery's open view (fitH), or RASTER_H; Every day's too, up to the
+// Visual tweak tune.calendarHeight (its boxes fill the height in every layout, so taller makes a year's day boxes
+// taller than wide), never under CAL_MIN_H. The same in every layout, so a change of period never resizes them.
+const RASTER_H = 400, CAL_MIN_H = 160;
+const rasterHeight = (el) => fitH(el) ?? RASTER_H;
+const calendarHeight = () => {
+  const f = fitH(document.getElementById("chart-calendar"));
+  return f ? Math.max(CAL_MIN_H, Math.min(f, tune.calendarHeight)) : tune.calendarHeight;
+};
+// A new fit (the window's height changed): laid out and drawn again at once, as for a new width
+for (const id of ["raster-card", "calendar-card"]) {
+  refit[id] = () => {
+    const v = views.get(document.getElementById(id === "raster-card" ? "chart-raster" : "chart-calendar"));
+    if (!v?.relayout || v.waiting) return;
+    v.relayout();
+    v.draw(v);
+  };
 }
 
 // Size the canvas for a layout of height h (the box glides to it, the canvas is already there)
@@ -250,7 +269,7 @@ function playRuns(plays) {
 export function renderRaster(el, plays, lo, hi, names = [], slots = [], pins = null, hover = () => {}, { other = true } = {}) {
   const v = setup(el, drawRaster, pickRaster);
   const data = [playsKey(plays), lo, hi, names.join("\u0000"), slots.join(), tokens().surface];
-  const key = [...data, tune.rasterHeight];
+  const key = [...data, rasterHeight(el)];
   const relaid = v.key?.some((x, i) => x !== key[i]) ?? true;
   adopt(v, names, slots, pins, hover, OTHER_SHADE);
   v.table = MARK_SHADE;
@@ -299,7 +318,7 @@ function refresh(v, data, key, fields, layout, relaid) {
 
 function layoutRaster(v) {
   const { plays, lo, hi, names } = v;
-  size(v, tune.rasterHeight);
+  size(v, rasterHeight(v.el));
   const w = v.width, h = v.cssH;
   // (sliding, it's laid out at the width a day had before, over both periods: see panRaster)
   const days = hi - lo + 1, plotH = h - GRID.top - GRID.bottom;
@@ -435,7 +454,7 @@ export function paintRasterThumb(box, card, { plays, hidden, lo, hi, names, slot
   const R = runTable(plays, hidden);
   const days = hi - lo + 1;
   const cardW = (views.get(card)?.width || card.clientWidth || w * 2) - GRID.left - GRID.right;
-  const cardH = tune.rasterHeight - GRID.top - GRID.bottom;
+  const cardH = rasterHeight(card) - GRID.top - GRID.bottom;
   const sx = w / cardW, sy = h / cardH; // (a card pixel, in the tile's)
   const dw = w / days, mw = Math.max(1, cardW / days) * sx, minH = 1.5 * sy, pph = h / 24;
   // (each mark straight into its layer's path, unmerged: at the tile's size that's quicker than merging, and it
@@ -709,7 +728,7 @@ const DAY_MODE_MAX = 731;
 // a day is tinted by its top of the named artists (and as dark as their hours), gray if it had none of them.
 export function renderCalendar(el, plays, lo, hi, names = [], slots = [], pins = null, hover = () => {}, { other = true, onUnit = null } = {}) {
   const v = setup(el, drawCalendar, pickCalendar);
-  const key = [playsKey(plays), lo, hi, names.join("\u0000"), slots.join(), tokens().surface, other, tune.calendarHeight];
+  const key = [playsKey(plays), lo, hi, names.join("\u0000"), slots.join(), tokens().surface, other, calendarHeight()];
   const relaid = v.key?.some((x, i) => x !== key[i]) ?? true;
   adopt(v, names, slots, pins, hover, DAY_FACTOR);
   v.table = DAY_FACTOR;
@@ -814,14 +833,14 @@ const weekKey = (k) => {
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const lerp = (a, b, f) => a + (b - a) * f;
 
-// How a period is laid out on a width w, always tune.calendarHeight tall: "strip", a box per day in one strip (a
+// How a period is laid out on a width w, always calendarHeight() tall: "strip", a box per day in one strip (a
 // year or less); "years", a strip of days per calendar year, the years' weeks lined up (up to two years); "weeks", a
 // box per week, a row per year. cw: a column's width (from the width); ch: a day's height (a week row's), the rows
 // filling the height, so boxes are only square by chance; shift: the first column (strip) or year (the others),
 // which a pan slides. A drag holds the kind it started in (`kind`), so a period too long for it squeezes in.
 const kindOf = (lo, hi) => (hi - lo + 1 > DAY_MODE_MAX ? "weeks" : hi - lo + 1 <= 371 ? "strip" : "years");
 function calMode(lo, hi, w, kind = kindOf(lo, hi)) {
-  const room = tune.calendarHeight - CAL.top - CAL.bottom, years = yearOf(hi) - yearOf(lo) + 1;
+  const room = calendarHeight() - CAL.top - CAL.bottom, years = yearOf(hi) - yearOf(lo) + 1;
   const min = kind === kindOf(lo, hi) ? 1 : 0.4; // (the share of a box's smallest size it can squeeze to)
   if (kind === "weeks") return { kind, left: CAL.left, cw: Math.max(5 * min, Math.min(24, Math.floor((w - CAL.left - CAL.right) / 53))), ch: Math.floor(room / years), shift: yearOf(lo) };
   const left = kind === "years" ? 72 : 28, rows = kind === "strip" ? 1 : years;
@@ -922,7 +941,7 @@ function layoutCalendar(v) {
   calPlace(v, m, { lo: v.lo, hi: v.hi });
   v.content = contentOf(v.boxes);
   v.modeSig = modeSig(m);
-  size(v, tune.calendarHeight);
+  size(v, calendarHeight());
   if (v.looks.size) v.draw(v);
 }
 // Where a layout's boxes lie, all of them: { x, y, w, h }
@@ -1035,7 +1054,7 @@ export function panCalendar(el, plays, lo, hi, p) {
   const fromTop = v.cells.top;
   Object.assign(v, { plays, lo, hi });
   v.cells = calendarCells(plays, lo, hi, v.keep, mt.kind === "weeks");
-  size(v, tune.calendarHeight);
+  size(v, calendarHeight());
   if (mf.kind === mt.kind && !was?.days) {
     v.calPan = { p, mf, mt, grow, topFrom: fromTop, topTo: toCells.top, now: mf };
     return true;
