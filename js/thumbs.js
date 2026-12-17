@@ -17,7 +17,7 @@ import { CHASE_MS, ENTER_MS, MORPH_MS, FADE_MS, EASE_OUT, EASE_IN_OUT, dur, ease
 import { fmtH, hoursText } from "./format.js";
 import { sunLayout, sunShape } from "./sunburst.js";
 import { paintRasterThumb, paintCalendarThumb, calendarThumbMove, drawCalendarThumbMove } from "./every.js";
-import { raceNow } from "./race.js";
+import { raceNow, raceDate } from "./race.js";
 import { skipsNow } from "./skips.js";
 
 const BUCKETS = 40; // time slices across the period
@@ -447,6 +447,9 @@ export const THUMBS = {
   // as long as its hours, the hours after it. The card waits halfway through the period, so this is the race then.
   "race-card": (d, t, box) => {
     const rows = raceNow();
+    // (the tile's line says which day this is a snapshot of: css/style.css .gal-tile > p[data-asof]::before)
+    const line = document.getElementById("thumb-race-card")?.closest(".gal-tile")?.querySelector(":scope > p");
+    if (line) line.dataset.asof = raceDate();
     const top = rows[0]?.[1] || 1;
     const { pitch, left, right, font } = rowLook(box, rows.length);
     const own = (k) => (state.chartNames?.includes(k) ? colorOf(t, k) : t.other); // (as the card's chartColor)

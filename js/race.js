@@ -406,10 +406,11 @@ function paintTime() {
   input.value = t;
   input.style.setProperty("--p", span() ? (t - built.lo) / span() : 1);
   paintPlayed();
-  const d = agg.dayToDate(Math.floor(t));
-  const text = d.toLocaleDateString(undefined, span() > 400 ? { month: "short", year: "numeric" } : { day: "numeric", month: "short", year: "numeric" });
+  const text = dateText();
   if ($("race-date").textContent !== text) $("race-date").textContent = text;
 }
+const dateText = () =>
+  agg.dayToDate(Math.floor(t)).toLocaleDateString(undefined, span() > 400 ? { month: "short", year: "numeric" } : { day: "numeric", month: "short", year: "numeric" });
 
 // The speed as days of the period a second, under its buttons
 export function paintRate() {
@@ -517,6 +518,13 @@ export function raceNow() {
   if (!state.plays || !state.range) return [];
   rebuild();
   return at(t).slice(0, n());
+}
+
+// The date the playhead is at, as the card writes it, for the tile's thumbnail (a snapshot of the race then)
+export function raceDate() {
+  if (!state.plays || !state.range) return "";
+  rebuild();
+  return dateText();
 }
 
 // The rows put at once where they're headed (a flight's arrival measures them there: arrivals.js)
