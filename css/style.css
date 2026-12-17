@@ -1407,6 +1407,7 @@ dialog pre {
    only shows with vertical bars, where there's no bar beneath to point at */
 .skips-key { display: flex; gap: 2px; font-size: 12px; }
 .skips-key > span { flex: 0 0 0; min-width: 0; display: flex; justify-content: center; align-items: center; gap: 6px; white-space: nowrap; transition: flex-grow var(--motion-morph) var(--ease-in-out); }
+.skips-key > span:last-child { justify-content: flex-end; } /* ends at the bar's end, clear of the "picked" column's heading, when the skipped part is a sliver */
 .skips-key i { display: none; --c: var(--text-secondary); width: 14px; height: 10px; border-radius: 2px; }
 #skips-note { font-size: 12px; margin: 10px 0 0; }
 #skips-note button { padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; text-decoration: underline; cursor: pointer; }
@@ -1459,7 +1460,7 @@ dialog pre {
 #skips-card[data-look="1"] .skips-head:not([hidden]) { display: block; }
 #skips-card[data-look="1"] .skips-head > :not(.skips-key) { display: none; }
 #skips-card[data-look="1"] .skips-key { gap: 16px; }
-#skips-card[data-look="1"] .skips-key > span { flex: none; }
+#skips-card[data-look="1"] .skips-key > span { flex: none; justify-content: center; }
 #skips-card[data-look="1"] .skips-key i { display: block; }
 #skips-card[data-look="1"] .skips-list { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 #skips-card[data-look="1"] .skips-list li { grid-template-columns: minmax(0, 1fr); justify-items: center; row-gap: 6px; padding: 10px 6px; text-align: center; }
