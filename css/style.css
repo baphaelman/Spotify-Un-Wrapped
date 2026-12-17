@@ -808,6 +808,19 @@ button.ghost:hover { background: var(--border); }
 @media (prefers-reduced-motion: reduce) { .found-key, .found-name { transition: none; } }
 #chart-clock { height: 230px; }
 /* Every play and Every day (every.js): canvases, their box gliding to a new layout's height */
+.cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 10px; font-size: 12px; }
+.cal-key > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cal-key i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+/* The same fills as the cells (every.js tintOf): a day with no plays, one only unselected items played, and a played
+   day's color at its fewest and most hours, in a neutral ink */
+.cal-key .none { background: color-mix(in srgb, var(--grid) 60%, var(--surface)); }
+.cal-key .rest { background: color-mix(in srgb, var(--other) 55%, var(--surface)); }
+.cal-key .ramp { gap: 2px; }
+.cal-key .ramp i:nth-child(1) { background: color-mix(in srgb, var(--text-secondary) 15%, var(--surface)); }
+.cal-key .ramp i:nth-child(2) { background: color-mix(in srgb, var(--text-secondary) 35%, var(--surface)); }
+.cal-key .ramp i:nth-child(3) { background: color-mix(in srgb, var(--text-secondary) 55%, var(--surface)); }
+.cal-key .ramp i:nth-child(4) { background: color-mix(in srgb, var(--text-secondary) 75%, var(--surface)); }
+.cal-key .ramp > span { margin-left: 4px; }
 .grid-chart { position: relative; overflow: hidden; height: auto; min-height: 120px; transition: height var(--motion-morph) var(--ease-in-out); }
 #chart-raster { height: 400px; }
 .canvas-tip {

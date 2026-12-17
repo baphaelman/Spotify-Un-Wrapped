@@ -722,7 +722,8 @@ function pickRaster(v, x, y) {
 // are gray.
 const DAY_MODE_MAX = 731;
 
-// onUnit("day" | "week") is told which it draws, as it draws it (for the card's title and note). With `other` off,
+// onUnit("day" | "week", top) is told which it draws, as it draws it (for the card's title, note and key), and the hours
+// at which a box's tint is deepest. With `other` off,
 // a day is tinted by its top of the named artists (and as dark as their hours), gray if it had none of them.
 export function renderCalendar(el, plays, lo, hi, names = [], slots = [], pins = null, hover = () => {}, { other = true, onUnit = null } = {}) {
   const v = setup(el, drawCalendar, pickCalendar);
@@ -735,7 +736,7 @@ export function renderCalendar(el, plays, lo, hi, names = [], slots = [], pins =
   const keep = other ? null : names.join("\u0000");
   refresh(v, key, key, { plays, lo, hi, keep }, () => {
     if (v.cells?.plays !== v.plays || v.cells.lo !== v.lo || v.cells.hi !== v.hi || v.cells.keep !== v.keep) v.cells = calendarCells(v.plays, v.lo, v.hi, v.keep);
-    v.onUnit?.(v.cells.weeks ? "week" : "day");
+    v.onUnit?.(v.cells.weeks ? "week" : "day", v.cells.top);
     layoutCalendar(v);
   }, relaid);
 }

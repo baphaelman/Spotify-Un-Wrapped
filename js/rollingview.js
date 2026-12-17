@@ -9,6 +9,7 @@ import { updateMix } from "./mix.js";
 import { renderRaster, renderCalendar, panRaster, panRasterTo, endPanRaster, panCalendar, panCalendarTo, endPanCalendar, dragCalendar, dragCalendarTo, endDragCalendar } from "./every.js";
 import { updateSkips } from "./skips.js";
 import { tune } from "./tune.js";
+import { fmtH } from "./format.js";
 import { genreCoversIn } from "./views.js";
 import { $, state, noun, NOUN, extent, presetOf, presetLabel, rangePlays, shownPlays, splitKind, hooks, putOff, rangeTotals, MAX_PINS, WINDOWS, pan, onPan } from "./state.js";
 
@@ -327,8 +328,10 @@ export function paintEvery(plays) {
   const hover = (name) => focusArtist($("chart-rolling"), name);
   const { lo, hi } = state.range;
   // "Every day" or "Every week", named as the calendar draws it (after the period settles)
-  const unit = (u) => {
+  const unit = (u, top) => {
     $("calendar-title").textContent = `Every ${u}`;
+    $("calendar-key-rest").textContent = `unselected ${noun().many}`;
+    if (top) $("calendar-key-ramp").textContent = `more hours (the deepest from ${fmtH(top)} in a ${u})`;
     $("calendar-note").textContent = `Each ${u} is tinted by its top ${noun().one}, darker the more you listened`;
   };
   for (const [id, render, otherId] of [["chart-raster", renderRaster, "raster-other"], ["chart-calendar", renderCalendar, "calendar-other"]]) {

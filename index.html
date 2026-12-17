@@ -530,6 +530,12 @@
           <!-- This graph's own: off, a day is tinted by its top of the key's artists, gray only if it had none of them -->
           <label class="other-toggle"><input id="calendar-other" type="checkbox" checked><span class="swatch"></span><span id="calendar-other-label">Everyone else</span></label>
         </div>
+        <!-- The days' shades (every.js tintOf; rollingview.js paintEvery fills the words): a played day is its top item's color, darker the more hours -->
+        <div class="cal-key muted" aria-hidden="true">
+          <span><i class="none"></i>no plays</span>
+          <span><i class="rest"></i><span id="calendar-key-rest">unselected artists</span></span>
+          <span class="ramp"><i></i><i></i><i></i><i></i> <span id="calendar-key-ramp">darker, more hours</span></span>
+        </div>
         <div id="chart-calendar" class="chart grid-chart"></div>
       </article>
 
