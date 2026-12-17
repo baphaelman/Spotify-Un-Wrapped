@@ -271,10 +271,12 @@ const niceStep = (h) => {
   const p = 10 ** Math.floor(Math.log10(h)), m = h / p;
   return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
 };
-const lineText = (h) => (h < 1 ? `${Math.round(h * 60)} min` : `${h.toLocaleString()} h`);
+// Under an hour the step is whole minutes (1, 2, 5, 10…), under a minute whole seconds, so every line reads differently
+const stepOf = (h) => (h >= 1 ? niceStep(h) : h >= 1 / 60 ? niceStep(h * 60) / 60 : Math.max(1, niceStep(h * 3600)) / 3600);
+const lineText = (h) => (lineStep >= 1 ? `${h.toLocaleString()} h` : lineStep >= 1 / 60 ? `${Math.round(h * 60)} min` : `${Math.round(h * 3600)} s`);
 function paintLines(dt) {
   const h = scale / 3_600_000;
-  if (h > 0 && (!lineStep || h / lineStep < 2 || h / lineStep > 8)) lineStep = niceStep(h / 4);
+  if (h > 0 && (!lineStep || h / lineStep < 2 || h / lineStep > 8)) lineStep = stepOf(h / 4);
   const want = new Set();
   if (h > 0) for (let k = 1; k * lineStep <= h; k++) want.add(Number((k * lineStep).toPrecision(6)));
   for (const v of want) {
