@@ -607,12 +607,14 @@ function flyOpen(entry) {
 
 function flyClose(entry) {
   const { card, tile } = entry;
+  // (read first: pinning the header and card takes them out of the page, which ends at the screen's bottom (fitRoom),
+  // so the browser would pull the scroll up by their height)
+  const was = scrollY;
   const C = card.getBoundingClientRect(), H = head.getBoundingClientRect();
   const P = plotBox(card, C);
   pin(head, H, galW());
   head.style.display = "flex";
   pin(card, C);
-  const was = scrollY;
   gallery.classList.remove("open");
   scrollTo({ top: gridScroll, behavior: "instant" });
   // the grid as it was left, where you were when you opened a graph; the tile it closes into is there unless ‹ › went
