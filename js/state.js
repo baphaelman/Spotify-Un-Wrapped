@@ -2,7 +2,7 @@
 // presets, and the words for the current view (genres, artists, albums or tracks).
 // hooks: functions main.js registers at startup, so the modules under it can call back up without importing it.
 import * as agg from "./aggregate.js";
-import { easeInOut, travel, MORPH_MS, dur, drawStill } from "./motion.js";
+import { easeInOut, travel, MORPH_MS, CHASE_MS, EASE_IN_OUT, EASE_OUT, dur, drawStill } from "./motion.js";
 
 export const $ = (id) => document.getElementById(id);
 
@@ -155,6 +155,15 @@ export function endPan() {
   pan = null;
   [...panners].forEach((fn) => fn(p));
 }
+
+// While the period window is dragged (period.js sets it, from the first move to the last settle after let-go) every
+// graph is following a moving input: it morphs on CHASE_MS, easing out, each morph cut short by the next, instead of
+// restarting a full MORPH_MS each time. `periodDrag()` reads it; `follow()` is the tier to take: { ms, ease } with the
+// ease's `js`, `echarts` and `css` forms, as motion.js has them.
+let dragOn = false;
+export const periodDrag = () => dragOn;
+export const setPeriodDrag = (on) => void (dragOn = on);
+export const follow = () => (dragOn ? { ms: CHASE_MS, ease: EASE_OUT } : { ms: MORPH_MS, ease: EASE_IN_OUT });
 
 // Set by main.js at startup (renderAll, renderDependents, paintArtistKey, openPart, paintSunburst, paintRankRace)
 export const hooks = {};

@@ -4,7 +4,7 @@ import * as agg from "./aggregate.js";
 import { currentZoom, setZoom } from "./charts.js";
 import { setupBrush, setBrushRange } from "./brush.js";
 import { dur, CHASE_MS, MORPH_MS, PAN_MS, scaledMs, EASE_IN_OUT, EASE_OUT } from "./motion.js";
-import { $, state, RESIZE_LOOK, extent, presetRange, presetOf, presetLabel, rangePlays, hooks, WINDOWS, endPan, putOff } from "./state.js";
+import { $, state, RESIZE_LOOK, extent, presetRange, presetOf, presetLabel, rangePlays, hooks, WINDOWS, endPan, putOff, setPeriodDrag } from "./state.js";
 import { periodZoom, clampZoom, rollingSub, rawMemo, renderRollingChart, paintBrush, renderMix, chartArtists, sweepSmoothing, sweepWindow, setBrushMorph, dragEvery, endDragEvery, holdGrid, glideWindow } from "./rollingview.js";
 import { paintArtistKey } from "./key.js";
 import { fmtDay } from "./format.js";
@@ -193,6 +193,10 @@ $("year-next").addEventListener("click", () => stepPeriod(1));
 // stay the same (liveRender), so a drag is cheap and the rest settles as the artists change. Every play and Every
 // day slide with the chart, and take the new artists as the window is let go.
 let livePending = 0;
+let frameOwed = false; // a frame is waiting to run liveRender
+let liveWaiting = false; // the timer is waiting to run liveSettle
+let depsOwed = false; // the dependents' frame is waiting
+let dragEnds = false; // the window is let go; the drag is over once the dependents have drawn
 let dragLen = undefined; // while the window is dragged: the length button it started on (null for none) if it moves whole
 setupBrush((range) => {
   if (dragLen === undefined) {
@@ -204,12 +208,16 @@ setupBrush((range) => {
   endPan(); // the window is the pointer's now
   state.range = range;
   syncPeriod();
+  setPeriodDrag(true); // (state.js: every graph chases the window until the drag is settled)
+  dragEnds = false;
   cancelAnimationFrame(livePending);
+  frameOwed = true;
   livePending = requestAnimationFrame(liveRender);
   return range;
 }, (...a) => {
   dragLen = undefined;
   endDragEvery();
+  endPeriodDrag();
   return paintBrush(...a);
 });
 
@@ -294,29 +302,59 @@ let liveTimer = 0;
 let liveDeps = 0;
 let liveTail = null; // the chart's own followers (the mix bar and the bar's backdrop), put off to the next frame
 function liveRender() {
+  frameOwed = false;
   if (!state.plays || !state.range) return;
   // (off screen, as in the gallery's stage, the chart takes the zoom as it comes back rather than redrawing each frame)
   const zoom = () => setZoom($("chart-rolling"), clampZoom(periodZoom(), rawMemo?.raw.dates));
   if (!putOff($("rolling-card"), zoom)) zoom();
   dragEvery(state.range); // (Every play and Every day follow it each frame too)
   clearTimeout(liveTimer);
+  liveWaiting = false;
   const wait = liveAt + Math.max(LIVE_MS, liveCost * 3) - performance.now();
   if (wait <= 0) liveSettle();
-  else liveTimer = setTimeout(liveSettle, wait);
+  else {
+    liveWaiting = true;
+    liveTimer = setTimeout(liveSettle, wait);
+  }
+}
+
+// The window is let go: what the last moves still owe is drawn now, still as part of the drag (so it chases like the
+// rest rather than starting a slow morph), and the drag is over once the dependents have drawn
+function endPeriodDrag() {
+  if (frameOwed) {
+    cancelAnimationFrame(livePending);
+    liveRender();
+  }
+  if (liveWaiting) {
+    clearTimeout(liveTimer);
+    liveSettle();
+  }
+  if (depsOwed) dragEnds = true;
+  else setPeriodDrag(false);
 }
 
 function liveSettle() {
+  liveWaiting = false;
   liveAt = performance.now();
   liveSettleChart();
   const chartCost = performance.now() - liveAt;
   liveAt += chartCost;
   liveCost = chartCost;
   cancelAnimationFrame(liveDeps);
+  depsOwed = true;
   liveDeps = requestAnimationFrame(() => {
+    depsOwed = false;
     const t0 = performance.now();
-    renderDependents();
-    if (liveTail) liveTail();
-    liveTail = null;
+    try {
+      renderDependents();
+      if (liveTail) liveTail();
+      liveTail = null;
+    } finally {
+      if (dragEnds) {
+        dragEnds = false;
+        setPeriodDrag(false);
+      }
+    }
     const cost = performance.now() - t0;
     liveCost = chartCost + cost;
     liveAt = Math.max(liveAt, t0) + cost;
