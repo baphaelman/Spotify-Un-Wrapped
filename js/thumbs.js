@@ -767,9 +767,38 @@ const everyArgs = (id) => {
 const OVERLAYS = {
   "mix-card": faces,
   "sunburst-card": rings,
-  "raster-card": (el) => paintRasterThumb(el, document.getElementById("chart-raster"), everyArgs("raster-card")),
+  "raster-card": (el) => rasterThumb(el, everyArgs("raster-card")),
   "calendar-card": (el) => cal || paintCalendarThumb(el, document.getElementById("chart-calendar"), everyArgs("calendar-card")), // (moving: calFollow)
 };
+
+// Every play's tile, drawn for args; new artists (a let-go's, a pan's end) crossfade in over a copy of what it showed,
+// on the change's beat (its marks don't move, so only the colors blend)
+function rasterThumb(el, args) {
+  const sig = args.names.join("\u0000") + "|" + args.slots.join() + "|" + args.other;
+  const cv = el.querySelector(":scope > canvas.every-thumb");
+  if (cv?.width && el._artists != null && el._artists !== sig) {
+    const ms = pace()?.ms ?? dur(CHASE_MS);
+    if (ms) {
+      const copy = cv.cloneNode();
+      copy.className = "every-thumb-fade";
+      copy.getContext("2d").drawImage(cv, 0, 0);
+      el.append(copy);
+      copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: EASE_IN_OUT.css, fill: "forwards" }).finished.then(() => copy.remove(), () => copy.remove());
+    }
+  }
+  el._artists = sig;
+  paintRasterThumb(el, document.getElementById("chart-raster"), args);
+}
+// While the period window is dragged it redraws each frame, as on a pan, with the artists it had as the drag started
+// (the let-go's paint brings the new ones)
+let rasterDrag = null;
+function rasterFollow(range) {
+  const el = els.get("raster-card");
+  if (!range) return void (rasterDrag = null);
+  if (!el || !near.has(el) || !el.offsetParent || !state.mixArgs) return;
+  rasterDrag ??= everyArgs("raster-card");
+  rasterThumb(el, { ...rasterDrag, lo: range.lo, hi: range.hi });
+}
 
 // ---------- Painting ----------
 // els: card id -> thumbnail element. Thumbnails off screen (or out of the open view) wait, and paint as they return.
@@ -895,7 +924,7 @@ onPan((p) => {
   if (p.done && !p.cut) setBeat(dur(MORPH_MS), easeInOut);
   const raster = slide?.pan === p && slide.raster;
   if (raster && state.mixArgs)
-    paintRasterThumb(raster, document.getElementById("chart-raster"), { ...everyArgs("raster-card"), lo: Math.round(p.at.lo), hi: Math.round(p.at.hi) });
+    rasterThumb(raster, { ...everyArgs("raster-card"), lo: Math.round(p.at.lo), hi: Math.round(p.at.hi) });
   if (p.done && slide?.pan === p) slideEnd();
 });
 function slideStart(p) {
@@ -946,7 +975,10 @@ function slideEnd() {
 // strip); the rest redraw as they did. Laid out on its first frame, with the period's new artists.
 const CAL_CHASE = 70; // ms to cover most of the way
 let cal = null; // { mv, span, now: the layout on screen, target: the range shown (fractional on a pan), ending, raf, last }
-hooks.followThumbs = (range) => calFollow(range, extent());
+hooks.followThumbs = (range) => {
+  calFollow(range, extent());
+  rasterFollow(range);
+};
 function calFollow(range, span, from = range) {
   const el = els.get("calendar-card");
   if (!cal) {
@@ -1053,9 +1085,38 @@ function paintOne(id, el, t, fade = 0, land = false) {
   const ms = land ? dur(CHASE_MS) : option.animation === false ? 0 : option.animationDurationUpdate;
   if (fade && !first) fadeWords(c, () => setOptionFaded(c, option, opts, fade), fade);
   else if (first || !ms || STILL.has(id)) c.setOption(option, opts);
-  else setOptionFaded(c, option, opts, ms, EASE_IN_OUT.echarts, land ? EASE_OUT.echarts : option.animationEasingUpdate);
+  else {
+    const go = () => setOptionFaded(c, option, opts, ms, EASE_IN_OUT.echarts, land ? EASE_OUT.echarts : option.animationEasingUpdate);
+    if (WORDY.has(id)) swapWords(c, go, ms);
+    else go();
+  }
   OVERLAYS[id]?.(el, d, t, { w: el.clientWidth, h: el.clientHeight });
   if (!first) cost.set(el, Math.max(cost.get(el) ?? 0, performance.now() - start)); // (a first paint makes its chart too)
+}
+// Tiles whose rows keep their places while their words change (a period's new artists): a word that changes fades in
+// on the change's clock rather than swapping in a frame
+const WORDY = new Set(["skips-card"]);
+function swapWords(c, apply, ms) {
+  const words = () => {
+    const out = new Map();
+    c.getModel().eachSeries((s) => {
+      const data = s.getData();
+      data.each((i) => {
+        const w = data.getItemGraphicEl(i)?.getTextContent?.();
+        if (w) out.set(`${s.id}:${i}`, w);
+      });
+    });
+    return out;
+  };
+  const was = new Map([...words()].map(([k, w]) => [k, w.style.text]));
+  apply();
+  for (const [k, w] of words()) {
+    if (!was.has(k) || was.get(k) === w.style.text) continue;
+    const to = w.style.opacity ?? 1;
+    w.stopAnimation();
+    w.setStyle({ opacity: 0 });
+    w.animateTo({ style: { opacity: to } }, { duration: ms, easing: EASE_OUT.echarts });
+  }
 }
 // setOptionFaded fades shapes, not the words on them: those fade from what they showed to their new opacity too
 function fadeWords(c, apply, ms) {
