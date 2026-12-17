@@ -22,14 +22,14 @@ import { tune } from "../tune.js";
 // panning: drawn for a pan (state.js) about to slide the plot (panDiscovery): at once, keeping the names and key.
 const discoveryState = new WeakMap();
 const NEUTRAL_Z = 1, LIT_Z = 2; // canvas layers above the axes
-const FOUND_GRID = { left: 56, right: 24, top: 12, bottom: 28 };
+const FOUND_GRID = { left: 72, right: 24, top: 12, bottom: 48 }; // (room for the axes' titles)
 const FOUND_KEY_W = 168; // the plot's right margin while the key shows (.found-key's width and a gap)
 const FOUND_LABEL = { size: 13, weight: 600, gap: 8, h: 18 };
 const FOUND_ROOMY = 400; // dots per 1000px of plot drawn at full size; more, and every dot shrinks (down to half)
 // The lit dots are a series per artist (their palette's size, always all of them, so ids stay put): a hover restyles
 // each series as a whole, not each of a genre's thousands of tracks
 const FOUND_LIT = 10;
-export function renderDiscovery(el, items, span, floor, top, names = [], slots = [], pins = null, hover = () => {}, dot = 5, panning = false) {
+export function renderDiscovery(el, items, span, floor, top, names = [], slots = [], pins = null, hover = () => {}, dot = 5, panning = false, reach = false) {
   const t = tokens();
   dot *= Math.min(1, Math.max(0.5, Math.sqrt((FOUND_ROOMY * el.clientWidth) / 1000 / Math.max(1, items.length))));
   const c = chart(el);
@@ -78,9 +78,17 @@ export function renderDiscovery(el, items, span, floor, top, names = [], slots =
         trigger: "item",
         triggerOn: "none", // shown for the dot nearest the pointer (pointAt), with st.tip's content
       },
-      xAxis: { type: "time", min: span[0], max: span[1], ...baseAxis(t), splitLine: { show: false } },
+      // The axes are named: the horizontal one by what places each dot, the vertical one by what lifts it, and that
+      // its scale (logarithmic) steps unevenly
+      xAxis: {
+        type: "time", min: span[0], max: span[1], ...baseAxis(t), splitLine: { show: false },
+        name: reach ? "Date it reached the listening threshold" : "Date of first listen",
+        nameLocation: "middle", nameGap: 30, nameTextStyle: { color: t.muted, fontSize: 11 },
+      },
       yAxis: {
         type: "log",
+        name: "All-time listening (uneven scale)",
+        nameLocation: "middle", nameGap: 54, nameTextStyle: { color: t.muted, fontSize: 11 },
         min: floor,
         max: top,
         ...baseAxis(t),
@@ -99,7 +107,7 @@ export function renderDiscovery(el, items, span, floor, top, names = [], slots =
           progressive: 0,
           symbolSize: dot,
           silent: true, // read by nearestFound
-          itemStyle: { color: mix(t.surface, t.other, 0.8) },
+          itemStyle: { color: t.muted },
           label: { show: false, distance: FOUND_LABEL.gap, formatter: ({ name }) => name, fontSize: REST_LABEL.size, color: t.muted },
           emphasis: { disabled: true },
           data: st.rest.map((e) => ({

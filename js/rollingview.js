@@ -528,14 +528,14 @@ export function paintDiscovery() {
     const both = finds({ lo: Math.floor(Math.min(from.lo, to.lo)), hi: Math.ceil(Math.max(from.hi, to.hi)) });
     discoveryPan = { pan, top: [discoveryLast.top, topOf(shown)] };
     const [k, slots, p] = discoveryLast.args;
-    renderDiscovery(el, both, span(from), floor, discoveryLast.top, k, slots, p, hover, tune.discoveryDot, true);
+    renderDiscovery(el, both, span(from), floor, discoveryLast.top, k, slots, p, hover, tune.discoveryDot, true, !!reach);
     return;
   }
   if (discoveryPan) return; // (sliding: the pan's end draws it)
   const top = topOf(shown);
   const slots = keyed.map((n) => state.colorSlots.get(n));
   discoveryLast = { top, args: [keyed, slots, pins] };
-  renderDiscovery(el, shown, span(state.range), floor, top, keyed, slots, pins, hover, tune.discoveryDot);
+  renderDiscovery(el, shown, span(state.range), floor, top, keyed, slots, pins, hover, tune.discoveryDot, false, !!reach);
 }
 let discoveryLast = null; // the last draw's hours top and artists, which a pan slides with
 

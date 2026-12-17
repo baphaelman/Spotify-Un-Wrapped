@@ -525,7 +525,7 @@ export const THUMBS = {
       series: [{
         id: "dots", type: "scatter", clip: false,
         data: [
-          ...f.rest.map((e) => ({ name: e.name, value: [e.t, Math.max(e.hours, f.floor)], symbolSize: 3.5, itemStyle: { color: mix(t.surface, t.other, 0.8), borderWidth: 0 } })),
+          ...f.rest.map((e) => ({ name: e.name, value: [e.t, Math.max(e.hours, f.floor)], symbolSize: 3.5, itemStyle: { color: t.muted, borderWidth: 0 } })),
           ...f.lit.map((e) => ({ name: e.name, value: [e.t, Math.max(e.hours, f.floor)], symbolSize: 7, itemStyle: { color: colorOf(t, e.group ?? e.name), borderColor: t.surface, borderWidth: 1 } })),
         ],
       }],
