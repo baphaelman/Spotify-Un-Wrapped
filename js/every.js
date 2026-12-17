@@ -660,18 +660,22 @@ function drawRaster(v) {
   ctx.restore();
 }
 
+const PICK_PX = 8; // how far from a mark the pointer may be and still pick it
 function pickRaster(v, x, y) {
   if (!v.byDay || v.waiting || v.panning || v.flight || x < GRID.left || x > v.width - GRID.right || y < GRID.top || y > v.cssH - GRID.bottom) return null;
   const day = Math.floor((x - GRID.left) / v.dw);
-  // Under a pixel wide, a day's marks share their column with their neighbours': look a pixel or two either way
-  const reach = Math.ceil(2 / v.dw);
-  let best = null, bestD = Infinity;
-  for (let d = Math.max(0, day - (v.dw < 1 ? reach : 0)); d <= Math.min(v.byDay.length - 1, day + (v.dw < 1 ? reach : 0)); d++) {
+  // A mark is a few pixels at most (a song is a pixel or two tall), so the nearest within PICK_PX of the pointer
+  // counts, in its own column or a neighbour's
+  const reach = Math.ceil(PICK_PX / v.dw);
+  let best = null, bestD = PICK_PX * PICK_PX;
+  for (let d = Math.max(0, day - reach); d <= Math.min(v.byDay.length - 1, day + reach); d++) {
+    const c0 = GRID.left + d * v.dw, c1 = c0 + v.dw;
+    const dx = x < c0 ? c0 - x : x > c1 ? x - c1 : 0;
     for (const m of v.byDay[d]) {
       if (m.layer === OTHER && !v.other) continue; // (faded out: nothing to hover)
       const dy = y < m.y0 ? m.y0 - y : y > m.y1 ? y - m.y1 : 0;
-      const dd = dy + Math.abs(d - day) * v.dw;
-      if (dy <= 2 && dd < bestD) (best = m), (bestD = dd);
+      const dd = dx * dx + dy * dy;
+      if (dd <= bestD && (dd < bestD || !best)) (best = m), (bestD = dd);
     }
   }
   if (!best) return null;
