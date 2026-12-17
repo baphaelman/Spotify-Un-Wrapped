@@ -127,7 +127,8 @@ function makeRow(key) {
     small.textContent = by;
     name.append(small);
   }
-  name.title = by ? `${state.titles?.get(key) ?? key} — ${by}` : key;
+  // (the full name shows on hover and focus, where the row cuts it short: see the tip below)
+  name.dataset.full = by ? `${state.titles?.get(key) ?? key} — ${by}` : state.titles?.get(key) ?? key;
   const track = document.createElement("span");
   track.className = "race-track";
   const bar = document.createElement("span");
@@ -679,6 +680,29 @@ list.addEventListener("pointerleave", () => {
   under = null;
   focusArtist($("chart-rolling"), null);
 });
+
+// The full name of a row that cuts it short, in a card above its name, on hover and keyboard focus (textContent: the
+// names come from the user's files)
+const nameTip = document.createElement("div");
+nameTip.className = "race-tip";
+nameTip.setAttribute("aria-hidden", "true");
+document.body.append(nameTip);
+const showTip = (li) => {
+  const name = li?.querySelector(".race-name");
+  if (!name || name.scrollWidth <= name.clientWidth) return hideTip();
+  nameTip.textContent = name.dataset.full;
+  const r = name.getBoundingClientRect();
+  nameTip.classList.add("on");
+  const h = nameTip.offsetHeight;
+  nameTip.style.left = `${Math.max(8, Math.min(r.right - nameTip.offsetWidth, innerWidth - 8 - nameTip.offsetWidth))}px`;
+  nameTip.style.top = `${r.top - h - 4 < 8 ? r.bottom + 4 : r.top - h - 4}px`;
+};
+const hideTip = () => nameTip.classList.remove("on");
+list.addEventListener("pointerover", (e) => showTip(e.target.closest("li")));
+list.addEventListener("pointerleave", hideTip);
+list.addEventListener("focusin", (e) => showTip(e.target.closest("li")));
+list.addEventListener("focusout", hideTip);
+addEventListener("scroll", hideTip, { passive: true });
 list.addEventListener("click", (e) => {
   const li = e.target.closest("li");
   if (li) toggle(li);
