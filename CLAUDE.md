@@ -163,7 +163,7 @@ python3 dev/motion_check.py <port> [slice|slice-back|smooth|drag|preset|custom .
 
 - **`motion_check.py`** prints frame times (lag) and the biggest one-frame jump (a cut) for the slow actions, offline.
   Use it before and after any performance or animation change instead of judging from screenshots; its header
-  explains the numbers. `custom --setup "<js>" --action "<js>"` measures anything else.
+  explains the numbers. `custom --setup "<js>" --action "<js>"` measures anything else; `--open <card id>` opens a graph first, `--size w,h` sets the window.
 - **`EVAL`** inspects chart state, e.g. shapes stuck in a highlight:
   `getZr().storage.getDisplayList(true).filter(e => e.currentStates?.length)`.
 - **`ci_check.py`** gates the deploy (`check` job in `pages.yml`, which `deploy` needs): it opens the stamped copy at
