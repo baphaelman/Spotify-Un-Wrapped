@@ -503,12 +503,14 @@ function rebuild() {
   const { lo, hi } = state.range;
   const frames = build(lo, hi);
   lastBuild = performance.now();
+  const samePeriod = built?.lo === lo && built?.hi === hi;
   // Playing from the start skips the days before anything was played
   const first = frames.findIndex((f) => f.list.length);
   built = { key, lo, hi, frames, start: lo + Math.max(0, first) };
-  // A period changed while playing plays on from the same day, if it's in the new one; otherwise it waits halfway
-  // through, the time slider half full, so it reads as something to play
-  if (!playing || t < lo || t > hi) t = built.start + (hi - built.start) / 2;
+  // The same period ranked another way (the measure, the window, the items) stays on the day it was at. A period
+  // changed while playing plays on from the same day, if it's in the new one; otherwise it waits halfway through,
+  // the time slider half full, so it reads as something to play
+  if (!(playing || samePeriod) || t < lo || t > hi) t = built.start + (hi - built.start) / 2;
   return true;
 }
 
