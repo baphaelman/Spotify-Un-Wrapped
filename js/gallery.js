@@ -297,7 +297,8 @@ function fitRoom() {
   head.style.display = was;
   const barH = bar.getBoundingClientRect().height;
   if (!barH) return; // (the dashboard isn't showing yet)
-  const open = Math.floor(innerHeight - barBottom() - 8 - headH);
+  // (a pixel spare: a bar ending mid-pixel rounds the page a pixel taller in WebKit)
+  const open = Math.floor(innerHeight - barBottom() - 8 - headH) - 1;
   gallery.style.setProperty("--gal-open-h", `${open}px`);
   room = open - parseFloat(getComputedStyle($("mix-card")).marginBottom);
   for (const id of Object.keys(FIT)) fitCard($(id));
@@ -309,7 +310,7 @@ function fitCard(card) {
   const H = card.offsetHeight;
   if (!room || !H || !el) return;
   const max = typeof f.max === "function" ? f.max(card) : f.max ?? Infinity;
-  const h = Math.round(Math.max(f.min, Math.min(max, room - (H - el.offsetHeight))));
+  const h = Math.floor(Math.max(f.min, Math.min(max, room - (H - el.offsetHeight))));
   if (Math.abs((fitH(card) ?? 0) - h) < 1) return;
   card.style.setProperty("--fit-h", `${h}px`);
   card.classList.add("fit");
@@ -321,7 +322,17 @@ const fitSoon = () => fitRaf || (fitRaf = requestAnimationFrame(() => ((fitRaf =
 addEventListener("resize", fitSoon);
 new ResizeObserver(fitSoon).observe(bar);
 new ResizeObserver(fitSoon).observe(head);
-const cardWatch = new ResizeObserver((es) => es.forEach((e) => fitCard(e.target)));
+// (the next frame, not in the observer's callback: a plot resized there would be a resize loop for its own observers)
+const refitting = new Set();
+let cardRaf = 0;
+const cardWatch = new ResizeObserver((es) => {
+  for (const e of es) refitting.add(e.target);
+  cardRaf ||= requestAnimationFrame(() => {
+    cardRaf = 0;
+    for (const card of refitting) fitCard(card);
+    refitting.clear();
+  });
+});
 for (const id of Object.keys(FIT)) cardWatch.observe($(id));
 
 // ---------- Opening and closing ----------
