@@ -294,17 +294,25 @@ const DRAGS = {
   "chart-raster": [panRaster, panRasterTo, (el, to, done) => (endPanRaster(el, to), done())],
   "chart-calendar": [dragCalendar, dragCalendarTo, endDragCalendar],
 };
+// (Every play is laid out over the window and a length either side, not the whole history: 31 ms rather than 111
+// at the drag's start; a window that leaves it lays it out again around it)
+const BANDED = new Set(["chart-raster"]);
 const dragging = new Map(); // id -> "drag" while it follows the window, "land" while it lands
+const dragBand = new Map(); // id -> the days laid out
 export function dragEvery(range) {
   if (!state.mixArgs) return;
   hooks.followThumbs?.(range); // (Every day's tile: thumbs.js)
   dragDiscovery(range);
   for (const [id, [start, to]] of Object.entries(DRAGS)) {
-    if (dragging.get(id) !== "drag") {
+    const band = dragBand.get(id), off = band && (range.lo < band.lo || range.hi > band.hi);
+    if (dragging.get(id) !== "drag" || off) {
       if (putOff($(id).closest(".card"), () => paintEvery())) continue;
-      const { lo, hi } = extent(), hidden = new Set(state.hidden);
-      if (!start($(id), state.hidden.length ? state.plays.filter((p) => !hidden.has(p.artist)) : state.plays, lo, hi)) continue;
+      const e = extent(), len = range.hi - range.lo + 1, hidden = new Set(state.hidden);
+      const { lo, hi } = BANDED.has(id) ? { lo: Math.max(e.lo, range.lo - len), hi: Math.min(e.hi, range.hi + len) } : e;
+      const plays = BANDED.has(id) ? agg.filterRange(state.plays, lo, hi) : state.plays;
+      if (!start($(id), state.hidden.length ? plays.filter((p) => !hidden.has(p.artist)) : plays, lo, hi)) continue;
       dragging.set(id, "drag");
+      if (BANDED.has(id)) dragBand.set(id, { lo: lo > e.lo ? lo : -Infinity, hi: hi < e.hi ? hi : Infinity });
     }
     to($(id), range);
   }
@@ -312,6 +320,7 @@ export function dragEvery(range) {
 export function endDragEvery() {
   hooks.followThumbs?.(null);
   endDragDiscovery();
+  dragBand.clear();
   for (const [id, mode] of dragging) {
     if (mode !== "drag") continue;
     dragging.set(id, "land");
