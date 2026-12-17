@@ -289,10 +289,11 @@ const FIT = {
 };
 let room = 0;
 function fitRoom() {
-  // (the header measured as it shows: hidden while the grid shows)
+  // (the header measured as it shows: hidden while the grid shows; its margin under it, 12px, as flyOpen places the
+  // card, since a flight pins it without one)
   const was = head.style.display;
   head.style.display = "flex";
-  const headH = head.offsetHeight + parseFloat(getComputedStyle(head).marginBottom);
+  const headH = head.offsetHeight + 12;
   head.style.display = was;
   const barH = bar.getBoundingClientRect().height;
   if (!barH) return; // (the dashboard isn't showing yet)
@@ -319,6 +320,7 @@ let fitRaf = 0;
 const fitSoon = () => fitRaf || (fitRaf = requestAnimationFrame(() => ((fitRaf = 0), fitRoom())));
 addEventListener("resize", fitSoon);
 new ResizeObserver(fitSoon).observe(bar);
+new ResizeObserver(fitSoon).observe(head);
 const cardWatch = new ResizeObserver((es) => es.forEach((e) => fitCard(e.target)));
 for (const id of Object.keys(FIT)) cardWatch.observe($(id));
 

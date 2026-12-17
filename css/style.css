@@ -1960,6 +1960,9 @@ button:not(:disabled):active { transform: scale(0.96); }
 
 /* The open view: one card at full size under its header */
 .gal-head { display: none; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 13px; }
+/* (one line, so the header is as tall whatever it says: the open view's height counts on it, gallery.js fitRoom) */
+.gal-crumb { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gal-head > :not(.gal-crumb) { flex: none; white-space: nowrap; }
 /* One screen: from under the header to the screen's bottom (gallery.js fitRoom), so the page ends there, scrolled
    under the bar where the flight lands the card; a card taller than that (All your …, or a short screen) runs on */
 /* (clipped below: a hover card at rest under the plot, faded out, mustn't stretch the page past the screen) */
