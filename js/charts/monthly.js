@@ -29,8 +29,11 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
           ? `${short(d)}–${short(new Date(d.getFullYear(), d.getMonth() + span - 1, 1))} ${d.getFullYear()}`
           : d.toLocaleDateString(undefined, { year: "numeric", month: "short" });
   // Months: every month's name. Years: every bar. Quarters and halves: each January with its year.
-  const tick = (r) =>
-    span === 1 ? short(r.month) : span >= 12 || r.month.getMonth() === 0 ? String(r.month.getFullYear()) : "";
+  const tick = (r) => {
+    const text = span === 1 ? short(r.month) : span >= 12 || r.month.getMonth() === 0 ? String(r.month.getFullYear()) : "";
+    return text && r.part ? text + "*" : text; // (* a bar the period only partly covers, as the card's note says)
+  };
+  const day = (d, year) => d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
   const grid = { left: 48, right: 16, top: 28, bottom: 32 };
   // Room for a caption above each bar; too narrow and they're left off (the tooltip still names the top artist)
   const slotW = rows.length ? (el.clientWidth - grid.left - grid.right) / rows.length : 0;
@@ -81,7 +84,8 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
         formatter: (ps) => {
           const r = rows[ps[0].dataIndex];
           const { hours, top } = barView(st, r);
-          const head = `<div style="margin-bottom:4px"><b>${label(r.month)}</b> <span style="opacity:.75">${fmtHoursRound(hours)}</span></div>`;
+          const head = `<div style="margin-bottom:4px"><b>${label(r.month)}</b> <span style="opacity:.75">${fmtHoursRound(hours)}</span>` +
+            (r.part ? `<div style="opacity:.75">Only ${day(r.part.from)} – ${day(r.part.to, true)}</div>` : "") + `</div>`;
           if (!hours) return head;
           const lit = litSet(st);
           const pct = (h) => `${Math.round((h / hours) * 100)}%`;

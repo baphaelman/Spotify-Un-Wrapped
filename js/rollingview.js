@@ -369,9 +369,21 @@ export function paintMonthly(plays) {
   const hover = (name) => focusArtist($("chart-rolling"), name);
   const span = agg.monthSpan(plays, tune.maxBars);
   $("monthly-title").textContent = `Top ${noun().Many} Every ${SPAN_WORDS[span][0]}`;
-  $("monthly-note").textContent = `Each ${SPAN_WORDS[span][1]} top ${noun().one} on top`;
   const other = $("monthly-other").checked;
-  renderMonthly($("chart-monthly"), agg.monthly(plays, keyed, 5, span), keyed, slots, pins, hover, new Set(state.hidden), span, other);
+  const rows = agg.monthly(plays, keyed, 5, span);
+  // A period that starts or ends inside a bar's block holds only part of it: the bar keeps the days it covers (`part`)
+  if (rows.length && state.range) {
+    const lo = agg.dayToDate(state.range.lo), hi = agg.dayToDate(state.range.hi);
+    rows.forEach((r, i) => {
+      const end = new Date(r.month.getFullYear(), r.month.getMonth() + span, 0);
+      const from = i === 0 && lo > r.month ? lo : r.month, to = i === rows.length - 1 && hi < end ? hi : end;
+      if (from > r.month || to < end) r.part = { from, to };
+    });
+  }
+  $("monthly-note").textContent =
+    `Each ${SPAN_WORDS[span][1]} top ${noun().one} on top` + (other ? "" : `, among the ${noun().many} shown`) +
+    (rows.some((r) => r.part) ? ` · * the period covers only part of this bar` : "");
+  renderMonthly($("chart-monthly"), rows, keyed, slots, pins, hover, new Set(state.hidden), span, other);
 }
 $("monthly-other").addEventListener("change", () => paintMonthly());
 
