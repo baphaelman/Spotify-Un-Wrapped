@@ -1,7 +1,7 @@
 // When you listened (renderClock): shares of each hour of the day, stacked as in the rolling chart's Share mode.
 
-import { FADE_MS, ENTER_MS, MORPH_MS, EASE_IN_OUT, setOptionFaded, dur, litLook, isPinLook } from "../motion.js";
-import { shownName, state } from "../state.js";
+import { FADE_MS, ENTER_MS, setOptionFaded, dur, litLook, isPinLook } from "../motion.js";
+import { shownName, state, follow } from "../state.js";
 import { tune } from "../tune.js";
 import { tokens, mix } from "../colors.js";
 import { baseAxis, chart, instances, row, tooltipBase, morphShapes, part } from "./core.js";
@@ -88,13 +88,14 @@ export function renderClock(el, grid, names = [], slots = [], pins = null, hover
     return `<div style="color:${t.muted};margin-bottom:4px">Around ${hourLabel(h)}</div>${rows.join("")}`;
   };
 
+  const tier = follow(); // (a drag of the period chases; anything else morphs)
   setOptionFaded(
     c,
     {
       animation: true,
       animationDuration: ENTER_MS,
-      animationDurationUpdate: MORPH_MS,
-      animationEasingUpdate: EASE_IN_OUT.echarts,
+      animationDurationUpdate: dur(tier.ms),
+      animationEasingUpdate: tier.ease.echarts,
       grid: { left: 16, right: 16, top: 8, bottom: 28 },
       tooltip: {
         ...tooltipBase(t),
@@ -131,7 +132,8 @@ export function renderClock(el, grid, names = [], slots = [], pins = null, hover
     },
     // Outlines and fills fade with the morph (deselecting an artist), rather than snapping before it
     { notMerge: fresh },
-    fresh ? 0 : dur(MORPH_MS)
+    fresh ? 0 : dur(tier.ms),
+    tier.ease.echarts
   );
 
   // Hover from the data, as in the rolling chart: the band under the pointer
