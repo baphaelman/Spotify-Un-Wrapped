@@ -59,7 +59,10 @@ talks to the main chart. Both cards have a Days per slice slider; `#window` is t
   axis top.
   The plot's left and right don't change, and the strip's hours axis is on the right. The grid is placed from the top
   (`top` + `height`) so `sizeStrip` can grow the canvas at once and shrink it after a morph while the card's frame
-  glides. A pan holds the ridges' scale (no `yMax` travel); the artist morph after it rescales.
+  glides. A pan holds the ridges' scale (no `yMax` travel); the artist morph after it rescales. As ridges the hours
+  axis is hidden; a scale key (`paintRidgeScale`, HTML beside the names) stands in the right margin on the bottom
+  baseline: a bar as tall as a round number of hours per week on the shared scale, resized by transform on the
+  names' clock, its number kept while the bar stays 20–72 px tall.
 - **Overlay series `t{k}`/`b{k}`** draw each band's top and bottom outline, thicker only while it's pinned (a hover only shades).
 - **The chart has no slider of its own.** Its `dataZoom` is hidden (`show: false`) and driven from the
   period brush; `clampZoom` trims a range to the points that exist (the chart has none before the first
