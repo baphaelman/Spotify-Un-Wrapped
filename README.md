@@ -83,7 +83,7 @@ Everyone you found in the period. Each dot is an artist (or album, or track, fol
 
 The same data as the Top Artists View, but not stacked nor normalized. More about seeing your listening time than an artist breakdown.
 
-The names are listed at the left, each level with where its line starts at the left edge (nudged apart where those meet), before a dash of its color: hover one to light its line, click to pin it. By default the lines are spread into ridgelines beside their names: each one's hours on its own baseline, all on one shared scale, with more room above a ridge that peaks high so it doesn't bury the ones above it, so you can see when each one came and went without the lines piling up; flip the **Separate artists** switch (or albums, tracks, genres) off to put them back on one scale as plain lines. Hovering anywhere lists everyone's hours that week, biggest first.
+The names are listed at the left, each level with where its line starts at the left edge (nudged apart where those meet), before a dash of its color: hover one to light its line, click to pin it. By default the lines are spread into ridgelines beside their names: each one's hours on its own baseline, all on one shared scale, with more room above a ridge that peaks high so it doesn't bury the ones above it, so you can see when each one came and went without the lines piling up (a small bar at the right edge gives that scale in hours per week); flip the **Separate artists** switch (or albums, tracks, genres) off to put them back on one scale as plain lines. Hovering anywhere lists everyone's hours that week, biggest first.
 
 ![Hours per week](docs/images/hours.png)
 
@@ -99,7 +99,7 @@ Every single play in the period as a little mark: across is the day, down is the
 
 ### Every day
 
-A calendar of the period, each day tinted by its top artist and darker the more you listened. Up to a year it's a single strip of days, up to two a strip per calendar year, and longer than that a box per week, a row per year, always in the same height. When the period changes, the days slide along with it, grow in or shrink away at its ends, and regroup into the new layout (a week's days gathering into its box). Dragging the period, it follows the window in the layout it started in and regroups as you let go. With "Everyone else" off, each day goes to whichever of your selected artists you played most that day, and only days with none of them stay gray. Hover a day for its hours and who topped it; click to pin.
+A calendar of the period, each day tinted by its top artist and darker the more you listened. Up to a year it's a single strip of days, up to two a strip per calendar year, and longer than that a box per week, a row per year, always in the same height. When the period changes, the days slide along with it, grow in or shrink away at its ends, and regroup into the new layout (a week's days gathering into its box). Dragging the period, it follows the window in the layout it started in and regroups as you let go. With "Everyone else" off, each day goes to whichever of your selected artists you played most that day, and only days with none of them stay gray. A one-line key under the title says what an empty day, a gray day and the deepest shade mean. Hover a day for its hours and who topped it; click to pin.
 
 ### Skips and picks
 
