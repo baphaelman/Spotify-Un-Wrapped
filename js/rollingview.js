@@ -351,6 +351,12 @@ export function paintEvery(plays) {
         continue;
       }
     }
+    // A slide whose pan another took over while the card was away (its paint put off) never heard that pan end: it
+    // lands here, or it would keep the two periods' layout and no hover
+    if (sliding.has(id)) {
+      SLIDES[id][2]($(id), state.range);
+      sliding.delete(id);
+    }
     render($(id), plays ?? shownPlays(), lo, hi, keyed, slots, pins, hover, { other: $(otherId).checked, onUnit: unit });
   }
 }
@@ -534,7 +540,8 @@ export function paintDiscovery() {
     renderDiscovery(el, both, span(from), floor, discoveryLast.top, k, slots, p, hover, tune.discoveryDot, true, !!reach);
     return;
   }
-  if (discoveryPan) return; // (sliding: the pan's end draws it)
+  if (discoveryPan?.pan === pan) return; // (sliding: the pan's end draws it)
+  discoveryPan = null; // (a slide whose pan another took over while the card was away: drawn at rest below)
   const top = topOf(shown);
   const slots = keyed.map((n) => state.colorSlots.get(n));
   discoveryLast = { top, args: [keyed, slots, pins] };
