@@ -245,7 +245,12 @@ export function paintBrush(_raw, morph = brushMorph) {
 }
 
 // When you listened, split into the chart's artists (same colors, pins and hover; keyed in the period bar)
+// Each hour's bands share the hour: all your listening in it with Everyone else, or only the shown artists' without
+export const clockNote = () =>
+  `${noun().who} you listen to through the day, as a share of ` +
+  ($("clock-other").checked ? "all your listening in each hour" : `just the ${noun().many} shown, hour by hour`) + ", in your local time zone";
 export function paintClock(plays) {
+  $("clock-note").textContent = clockNote();
   if (!state.mixArgs || putOff($("chart-clock").closest(".card"), () => paintClock())) return;
   plays ??= shownPlays();
   const [artists, , , pins] = state.mixArgs;

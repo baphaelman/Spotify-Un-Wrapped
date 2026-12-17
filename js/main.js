@@ -21,7 +21,7 @@ import { openFromHash, resetGallery } from "./gallery.js"; // (first: it moves t
 import { syncShare } from "./share.js"; // (after the gallery: its menu is in the gallery's header)
 import { openCardMaker } from "./card.js";
 import { paintThumbs, focusThumbs } from "./thumbs.js";
-import { periodZoom, renderRollingChart, brushMorph, paintBrush, paintClock, paintEvery, paintMonthly, paintDiscovery, FLOORS, renderMix, setBrushMorph, setBrushFocus, syncSplit } from "./rollingview.js";
+import { periodZoom, renderRollingChart, brushMorph, paintBrush, paintClock, clockNote, paintEvery, paintMonthly, paintDiscovery, FLOORS, renderMix, setBrushMorph, setBrushFocus, syncSplit } from "./rollingview.js";
 import { paintFocus, paintArtistKey, closeResults } from "./key.js";
 import { syncPeriod, setPeriod, setRange, panMs } from "./period.js";
 import { readLink, writeLink, clearLink, wantsSample } from "./link.js";
@@ -485,7 +485,7 @@ function applyDim() {
   $("artist-search").setAttribute("aria-label", `Search ${w.many} to pin to the chart`);
   $("rolling-title").textContent = `Top ${w.Many} View`;
   $("other-label").textContent = $("monthly-other-label").textContent = $("race-other-label").textContent = $("clock-other-label").textContent = $("skips-other-label").textContent = $("mix-other-label").textContent = $("rank-other-label").textContent = $("sunburst-other-label").textContent = $("raster-other-label").textContent = $("calendar-other-label").textContent = otherLabel();
-  $("clock-note").textContent = `${w.who} you listen to through the day, as a share of that time, in your local time zone`;
+  $("clock-note").textContent = clockNote();
   // The older account-data export has no albums
   $("view-tabs").querySelector('[data-dim="album"]').hidden = !state.raw.some((p) => p.album);
   for (const b of $("view-tabs").children) b.setAttribute("aria-pressed", b.dataset.dim === state.dim);
