@@ -12,7 +12,8 @@
 #   --scroll <card id>  scrolls that card into view instead of the rolling chart's (cards well off screen aren't drawn)
 #   --dom <selectors>  for graphs made of HTML or SVG (no canvas): comma-separated selectors whose boxes (x, y, w, h,
 #              opacity) and numbers are tracked each frame like the canvases' pixels
-#   drag also prints "settled": how long after the window is let go the last visible change still came
+#   drag also prints "settled": how long after the window is let go the last visible change still came, and what
+#              share of all the movement came after it (a graph that keeps up has little left to do by then)
 #   --profile  also samples the CPU through each action and prints the functions with the most self time, and the
 #              share spent in native code ("(program)": mostly drawing the charts' canvases)
 # Headless Brave draws in software, so frame times run slower than a real browser: compare before against after.
@@ -173,7 +174,7 @@ try:
             print("   trace (ms, change):", " ".join(f"{t[keep[i]] - start:.0f}:{moves[i]:.0f}" for i in range(len(moves)) if moves[i]))
         if name == "drag":
             after = [i for i in range(len(moves)) if t[keep[i]] > released and moves[i] > max(moves) * 0.02]
-            print(f"{'':11} settled {(t[keep[after[-1]]] - released) if after else 0:5.0f} ms after let-go  ({len(after)} visible frames after it)")
+            print(f"{'':11} settled {(t[keep[after[-1]]] - released) if after else 0:5.0f} ms after let-go  ({len(after)} visible frames after it); {sum(m for i, m in enumerate(moves) if t[keep[i]] > released) / total:.0%} of all the movement came after it")
         if prof:
             nodes = {n["id"]: n["callFrame"] for n in prof["nodes"]}
             self_ms = {}

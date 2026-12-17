@@ -15,7 +15,7 @@
 // same slice size slides the chart there rather than redrawing it (see slideStart).
 import * as agg from "./aggregate.js";
 import { FADE_MS, CHASE_MS, MORPH_MS, EASE_IN_OUT, EASE_OUT, dur, litLook, isLitLook, isPinLook, setOptionFaded, easeOut, easeInOut } from "./motion.js";
-import { $, state, putOff, rangePlays, shownName, pan, onPan } from "./state.js";
+import { $, state, putOff, rangePlays, shownName, pan, onPan, periodDrag } from "./state.js";
 import { tune, setTune } from "./tune.js";
 import { focusArtist, morphShapes, part } from "./charts.js";
 import { tokens, alpha } from "./colors.js";
@@ -174,8 +174,8 @@ function labelStep(labels, span) {
   return LABEL_STEPS[span].find((s) => s * slice >= w + 12) ?? LABEL_STEPS[span].at(-1);
 }
 
-// ms: how long the lines take to morph (CHASE_MS while the slider is dragged)
-export function paintRankRace(ms = performance.now() - dragAt < 120 ? CHASE_MS : MORPH_MS) {
+// ms: how long the lines take to morph (CHASE_MS while the slider or the period window is dragged)
+export function paintRankRace(ms = periodDrag() || performance.now() - dragAt < 120 ? CHASE_MS : MORPH_MS) {
   const el = $("chart-rank");
   if (!state.plays || !state.range || putOff($("rank-card"), () => paintRankRace())) return;
   const t = tokens();
