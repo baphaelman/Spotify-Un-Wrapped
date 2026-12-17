@@ -19,7 +19,8 @@ import { tune } from "../tune.js";
 // span: the period, [start, end) times; pins is {has, toggle}; hover(name|null) reports the pointer; dot: the
 // neutral dots' size in a roomy period (a crowded one shrinks them all). The pointer reads the nearest dot; a click pins it (into the chart) or unpins it.
 // The neutral dots are named too, in gray, from the top down wherever a name fits clear of the others (nameRest).
-// panning: drawn for a pan (state.js) about to slide the plot (panDiscovery): at once, keeping the names and key.
+// panning: drawn for a pan (state.js) about to slide the plot (panDiscovery): at once, keeping the names and key
+// ({ to, top }: naming the dots of the period it lands on as they'll be named there, too).
 const discoveryState = new WeakMap();
 const NEUTRAL_Z = 1, LIT_Z = 2; // canvas layers above the axes
 const FOUND_GRID = { left: 72, right: 24, top: 12, bottom: 48 }; // (room for the axes' titles)
@@ -31,7 +32,10 @@ const FOUND_ROOMY = 400; // dots per 1000px of plot drawn at full size; more, an
 const FOUND_LIT = 10;
 export function renderDiscovery(el, items, span, floor, top, names = [], slots = [], pins = null, hover = () => {}, dot = 5, panning = false, reach = false) {
   const t = tokens();
-  dot *= Math.min(1, Math.max(0.5, Math.sqrt((FOUND_ROOMY * el.clientWidth) / 1000 / Math.max(1, items.length))));
+  // (as crowded as the period shown: a slide's drawing holds more, off the plot)
+  let n = 0;
+  for (const e of items) if (e.t >= span[0] && e.t < span[1]) n++;
+  dot *= Math.min(1, Math.max(0.5, Math.sqrt((FOUND_ROOMY * el.clientWidth) / 1000 / Math.max(1, n))));
   const c = chart(el);
   const prev = discoveryState.get(el);
   const slotOf = new Map(names.map((n, k) => [n, slots[k]]));
@@ -46,7 +50,9 @@ export function renderDiscovery(el, items, span, floor, top, names = [], slots =
     hovered: names.includes(prev?.hovered) ? prev.hovered : null,
   };
   st.keyed = panning && prev ? prev.keyed : st.grouped ? st.lit.length > 0 : st.lit.length > 1 && labelsOverlap(el, st);
-  st.named = panning && prev ? prev.named : nameRest(el, st);
+  // (a pan names the dots of where it's going too, as they'll be named there, so they slide in named: panning.to,
+  // the period it lands on, and its hours' top)
+  st.named = panning && prev ? (panning.to ? arriving(el, st, prev.named, panning) : prev.named) : nameRest(el, st);
   discoveryState.set(el, st);
   paintFoundKey(el, st);
 
@@ -67,10 +73,12 @@ export function renderDiscovery(el, items, span, floor, top, names = [], slots =
   setOptionFaded(
     c,
     {
-      animation: !panning, // (each frame of a pan is a plain redraw)
-      animationDuration: ENTER_MS,
+      // (each frame of a slide is a plain redraw; with animation on, though, so the names keep their places for the
+      // landing's morph, which otherwise fades every one in again)
+      animation: true,
+      animationDuration: panning ? 0 : ENTER_MS,
       animationEasing: EASE_OUT.echarts,
-      animationDurationUpdate: MORPH_MS,
+      animationDurationUpdate: panning ? 0 : MORPH_MS,
       animationEasingUpdate: EASE_IN_OUT.echarts,
       grid: { ...FOUND_GRID, right: st.keyed ? FOUND_KEY_W : FOUND_GRID.right },
       tooltip: {
@@ -181,6 +189,14 @@ function nameWidth({ size, weight }, name) {
   }
   return w;
 }
+// The names a pan's drawing shows: those its period will have, and the ones it had outside it
+function arriving(el, st, named, { to, top }) {
+  const inTo = (e) => e.t >= to[0] && e.t < to[1];
+  const there = nameRest(el, { ...st, span: to, top, rest: st.rest.filter(inTo), lit: st.lit.filter(inTo) });
+  return new Set([...[...named].filter((n) => !there.has(n) && !inTo(byNameOf(st, n))), ...there]);
+}
+const byNameOf = (st, n) => (st.byName ??= new Map(st.rest.map((e) => [e.name, e]))).get(n) ?? { t: -Infinity };
+
 // Where an item's name `w` px wide would sit beside its dot (w 0: the edge it starts from, by the dot)
 function nameBox(st, rect, e, { h }, dot, w) {
   const [x, y] = foundPixel(st, rect, e), off = dot / 2 + FOUND_LABEL.gap;
@@ -248,6 +264,28 @@ export function panDiscovery(el, span, top) {
   st.span = span;
   st.top = top;
   st.c.setOption({ xAxis: { min: span[0], max: span[1] }, yAxis: { max: top } }, { lazyUpdate: false });
+  edgeNames(st);
+}
+// Names don't clip with their dots: one sliding to the plot's edge fades out over its last EDGE_FADE px inside it,
+// rather than running over the axis' labels
+const EDGE_FADE = 24;
+function edgeNames(st) {
+  const r = st.c.getModel().getComponent("grid")?.coordinateSystem?.getRect();
+  if (!r) return;
+  st.c.getModel().eachSeries((m) => {
+    if (m.get("large")) return;
+    const rest = m.id === "rest", data = m.getData(), label = rest ? REST_LABEL : FOUND_LABEL, dot = rest ? st.dot : st.litSize;
+    const full = rest || !st.keyed ? 1 : 0; // (as discoveryLit has them)
+    for (let i = 0; i < data.count(); i++) {
+      const g = data.getItemGraphicEl(i), tx = g?.getTextContent?.();
+      if (!tx || tx.ignore || tx.invisible) continue;
+      const w = nameWidth(label, data.getName(i)), off = dot / 2 + FOUND_LABEL.gap;
+      const x0 = data.getItemModel(i).get(["label", "position"]) === "left" ? g.x - off - w : g.x + off;
+      const inside = Math.min(x0 - r.x, r.x + r.width - (x0 + w));
+      tx.style.opacity = full * Math.max(0, Math.min(1, inside / EDGE_FADE));
+    }
+  });
+  st.c.getZr().refresh();
 }
 const groupOf = (e) => e.group ?? e.name;
 // (named on the left near the right end, where there's no room after it)

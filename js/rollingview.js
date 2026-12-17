@@ -11,7 +11,7 @@ import { updateSkips } from "./skips.js";
 import { tune } from "./tune.js";
 import { fmtH } from "./format.js";
 import { genreCoversIn } from "./views.js";
-import { $, state, noun, NOUN, extent, presetOf, presetLabel, rangePlays, shownPlays, splitKind, hooks, putOff, rangeTotals, MAX_PINS, WINDOWS, pan, onPan } from "./state.js";
+import { $, state, noun, NOUN, extent, presetOf, presetLabel, rangePlays, shownPlays, splitKind, hooks, putOff, rangeTotals, MAX_PINS, WINDOWS, pan, onPan, drag } from "./state.js";
 
 const paintArtistKey = () => hooks.paintArtistKey(); // key.js, through main.js
 
@@ -298,6 +298,7 @@ const dragging = new Map(); // id -> "drag" while it follows the window, "land" 
 export function dragEvery(range) {
   if (!state.mixArgs) return;
   hooks.followThumbs?.(range); // (Every day's tile: thumbs.js)
+  dragDiscovery(range);
   for (const [id, [start, to]] of Object.entries(DRAGS)) {
     if (dragging.get(id) !== "drag") {
       if (putOff($(id).closest(".card"), () => paintEvery())) continue;
@@ -310,6 +311,7 @@ export function dragEvery(range) {
 }
 export function endDragEvery() {
   hooks.followThumbs?.(null);
+  endDragDiscovery();
   for (const [id, mode] of dragging) {
     if (mode !== "drag") continue;
     dragging.set(id, "land");
@@ -428,7 +430,9 @@ function placeFloor(x, label) {
   }
 }
 // Notches at their places; the one the thumb rests on shows its number (none, between stops)
+let floorRested = null; // where restFloor last put it
 function restFloor(to) {
+  floorRested = to;
   const input = $("discovery-floor"), ticks = input.closest(".slider").querySelector(".ticks");
   ticks.classList.add("settle");
   ticks.querySelector(".glide")?.remove();
@@ -445,8 +449,10 @@ function restFloor(to) {
 function glideFloor(to, tier) {
   const input = $("discovery-floor"), ticks = input.closest(".slider").querySelector(".ticks");
   cancelAnimationFrame(floorGlide);
+  floorGlide = 0;
   const from = floorAt, ms = dur(tier);
   if (!ms || from === to) return restFloor(to);
+  floorRested = null;
   input.step = "any";
   let label = ticks.querySelector(".glide");
   if (!label) {
@@ -465,7 +471,10 @@ function glideFloor(to, tier) {
     const e = Math.min(1, (now - t0) / ms);
     placeFloor(from + (to - from) * easeInOut(e), label);
     if (e < 1) floorGlide = requestAnimationFrame(step);
-    else restFloor(to);
+    else {
+      floorGlide = 0;
+      restFloor(to);
+    }
   };
   step(t0);
 }
@@ -475,6 +484,8 @@ function paintFloor() {
   const at = i >= FLOORS.length - 1 ? i : i + (v - FLOORS[i]) / (FLOORS[i + 1] - FLOORS[i]);
   const input = $("discovery-floor");
   input.setAttribute("aria-valuetext", v >= 60 ? "1 hour" : `${v} min`);
+  // (resting where it is already: nothing to place, and every paint of a period drag asks)
+  if (at === floorRested && !floorGlide) return;
   glideFloor(at, input.matches(":active") ? CHASE_MS : MORPH_MS); // a drag's thumb chases the pointer rather than lagging it
 }
 let heardMemo = null;
@@ -494,30 +505,81 @@ onPan((p) => {
   if (discoveryPan?.pan !== p) return;
   if (p.done) {
     discoveryPan = null;
-    return paintDiscovery();
+    // (a pan cut short by a press on the period bar: the drag that follows slides on from here, dragDiscovery)
+    return void queueMicrotask(() => drag.on || paintDiscovery());
   }
   const [a, b] = discoveryPan.top;
   panDiscovery($("chart-discovery"), [agg.dayToDate(0).getTime() + p.at.lo * DAY, agg.dayToDate(0).getTime() + (p.at.hi + 1) * DAY], a + (b - a) * p.e);
 });
 const DAY = 864e5;
+// While the period window is dragged it slides too: drawn with the finds of the window and half its length either
+// side, with the artists it had, then each frame its time axis is the window's, and its hours' top chases the
+// window's finds' (DISC_CHASE, on a log scale). A window that leaves what's drawn draws again around it (at once: the
+// dots it shows stay where they are). Each frame re-lays every dot drawn, so it draws no more than that (the whole
+// history's was 45 ms a frame). Letting go draws it as usual, with the new artists: only colors and names change.
+const DISC_CHASE = 120; // ms to cover most of the way
+let discoveryDrag = null; // { ctx, band: the days drawn, top, target, range, raf, last }
+function dragDiscovery(range) {
+  const el = $("chart-discovery");
+  if (!discoveryDrag) {
+    if (!discoveryLast || putOff(el.closest(".card"), () => paintDiscovery())) return;
+    discoveryPan = null;
+    discoveryDrag = { ctx: discoveryCtx(), band: null, top: discoveryLast.top, raf: 0, last: performance.now() };
+  }
+  const d = discoveryDrag, { ctx } = d;
+  if (!d.band || range.lo < d.band.lo || range.hi > d.band.hi) {
+    const half = Math.ceil((range.hi - range.lo + 1) / 2);
+    d.band = { lo: range.lo - half, hi: range.hi + half };
+    const [k, slots, p] = discoveryLast.args;
+    renderDiscovery(el, ctx.finds(d.band), ctx.span(range), ctx.floor, d.top, k, slots, p, ctx.hover, tune.discoveryDot, true, ctx.reach);
+  }
+  d.range = range;
+  d.target = d.ctx.topOf(d.ctx.finds(range));
+  d.raf ||= requestAnimationFrame(discoveryTick);
+}
+function discoveryTick(now) {
+  const d = discoveryDrag;
+  if (!d) return;
+  d.raf = 0;
+  const k = dur(1) ? 1 - Math.exp(-Math.max(0, now - d.last) / DISC_CHASE) : 1;
+  d.last = now;
+  d.top = Math.exp(Math.log(d.top) + (Math.log(d.target) - Math.log(d.top)) * k);
+  panDiscovery($("chart-discovery"), d.ctx.span(d.range), d.top);
+  if (drag.on || Math.abs(Math.log(d.top / d.target)) > 1e-3) d.raf = requestAnimationFrame(discoveryTick);
+}
+function endDragDiscovery() {
+  if (!discoveryDrag) return;
+  cancelAnimationFrame(discoveryDrag.raf);
+  discoveryDrag = null;
+  paintDiscovery();
+}
+// What a paint of Discovery works from: the finds of a range, the hours' top for them, the period as times
+function discoveryCtx() {
+  const genre = state.dim === "genre";
+  const floor = tune.discoveryFloor / 60, reach = foundBy === "reach" ? floor : 0;
+  if (heardMemo?.plays !== state.plays || heardMemo.reach !== reach)
+    heardMemo = { plays: state.plays, reach, items: genre ? agg.firstHeardTracks(state.plays, reach) : agg.firstHeard(state.plays, state.dim !== "track", state.dim !== "album", reach) };
+  const all = heardMemo.items, hidden = new Set(state.hidden);
+  return {
+    genre, floor, reach: !!reach,
+    finds: ({ lo, hi }) => {
+      const start = agg.dayToDate(lo).getTime(), end = agg.dayToDate(hi + 1).getTime();
+      return all.filter((e) => e.t >= start && e.t < end && e.hours >= floor && !hidden.has(e.group ?? e.name));
+    },
+    // The hours axis fits the period's finds, with room above the highest for its name (at least up to an hour)
+    topOf: (shown) => Math.max(1, shown.reduce((m, x) => Math.max(m, x.hours), floor) * 1.6),
+    span: ({ lo, hi }) => [agg.dayToDate(lo).getTime(), agg.dayToDate(hi + 1).getTime()],
+    hover: (name) => focusArtist($("chart-rolling"), name),
+  };
+}
 export function paintDiscovery() {
   if (!state.mixArgs || putOff($("chart-discovery").closest(".card"), () => paintDiscovery())) return;
   // (the genres view finds tracks, each in its genre's color)
-  const genre = state.dim === "genre";
-  const floor = tune.discoveryFloor / 60, reach = foundBy === "reach" ? floor : 0;
+  const ctx = discoveryCtx(), { genre, floor, finds, topOf, span, hover } = ctx, reach = ctx.reach && floor;
   $("discovery-title").textContent = `${NOUN[state.dim].Many.slice(0, -1)} Discovery`;
-  if (heardMemo?.plays !== state.plays || heardMemo.reach !== reach)
-    heardMemo = { plays: state.plays, reach, items: genre ? agg.firstHeardTracks(state.plays, reach) : agg.firstHeard(state.plays, state.dim !== "track", state.dim !== "album", reach) };
-  const all = heardMemo.items;
   const [artists, , , pins] = state.mixArgs;
   const hidden = new Set(state.hidden);
   const keyed = artists.filter((a) => state.colorSlots.has(a) && !hidden.has(a)); // (a hidden pin lights nothing, as elsewhere)
-  const finds = ({ lo, hi }) => {
-    const start = agg.dayToDate(lo).getTime(), end = agg.dayToDate(hi + 1).getTime();
-    return all.filter((e) => e.t >= start && e.t < end && e.hours >= floor && !hidden.has(e.group ?? e.name));
-  };
-  // The hours axis fits the period's finds, with room above the highest for its name (at least up to an hour)
-  const topOf = (shown) => Math.max(1, shown.reduce((m, x) => Math.max(m, x.hours), floor) * 1.6);
   paintFloor();
   const { one, many } = genre ? NOUN.track : noun();
   const shown = finds(state.range);
@@ -528,16 +590,15 @@ export function paintDiscovery() {
       return reach ? `${k} reached ${mins} over this period` : `You discovered ${k} over this period`;
     },
   });
-  const hover = (name) => focusArtist($("chart-rolling"), name);
   const el = $("chart-discovery");
-  const span = ({ lo, hi }) => [agg.dayToDate(lo).getTime(), agg.dayToDate(hi + 1).getTime()];
+  if (discoveryDrag) return; // (dragged: it slides, dragDiscovery, and the let-go draws it)
   if (pan && !pan.done && discoveryLast && discoveryPan?.pan !== pan) {
     // A pan starting: both periods' finds, with the artists already drawn
     const { from, to } = pan;
     const both = finds({ lo: Math.floor(Math.min(from.lo, to.lo)), hi: Math.ceil(Math.max(from.hi, to.hi)) });
     discoveryPan = { pan, top: [discoveryLast.top, topOf(shown)] };
     const [k, slots, p] = discoveryLast.args;
-    renderDiscovery(el, both, span(from), floor, discoveryLast.top, k, slots, p, hover, tune.discoveryDot, true, !!reach);
+    renderDiscovery(el, both, span(from), floor, discoveryLast.top, k, slots, p, hover, tune.discoveryDot, { to: span(to), top: topOf(shown) }, !!reach);
     return;
   }
   if (discoveryPan?.pan === pan) return; // (sliding: the pan's end draws it)
