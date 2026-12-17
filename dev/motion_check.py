@@ -10,6 +10,9 @@
 #            Over ~30% with a frame time near the median is a cut; check that moment with shot.py CLICK_JS/CLICK_TIMES.
 #   --open <card id>  opens that graph from the gallery first; --size w,h  the window (default 1280,1400)
 #   --scroll <card id>  scrolls that card into view instead of the rolling chart's (cards well off screen aren't drawn)
+#   --dom <selectors>  for graphs made of HTML or SVG (no canvas): comma-separated selectors whose boxes (x, y, w, h,
+#              opacity) and numbers are tracked each frame like the canvases' pixels
+#   drag also prints "settled": how long after the window is let go the last visible change still came
 #   --profile  also samples the CPU through each action and prints the functions with the most self time, and the
 #              share spent in native code ("(program)": mostly drawing the charts' canvases)
 # Headless Brave draws in software, so frame times run slower than a real browser: compare before against after.
@@ -22,21 +25,35 @@ import brave
 
 # Records each frame's time and how much the charts' pixels changed since the frame before, on 64×24 thumbnails
 RECORDER = """
-window.__rec = (ids) => {
+window.__rec = (ids, dom) => {
   const charts = ids.map((id) => document.querySelector('#' + id + ' canvas')).filter(Boolean);
+  // (HTML and SVG graphs: each tracked element's box, opacity and number, as a vector)
+  const domSig = () => {
+    const v = [];
+    for (const el of document.querySelectorAll(dom || 'x-none')) {
+      const r = el.getBoundingClientRect();
+      v.push(r.x, r.y, r.width, r.height, +getComputedStyle(el).opacity * 100, el.children.length ? 0 : parseFloat(el.textContent.replace(/,/g, '')) || 0);
+    }
+    return v;
+  };
   const W = 64, H = 24, small = document.createElement('canvas');
   small.width = W; small.height = H * charts.length;
   const g = small.getContext('2d', { willReadFrequently: true });
   const r = { t: [], diff: [], long: 0, stop: false };
   new PerformanceObserver((l) => { for (const e of l.getEntries()) r.long += e.duration; }).observe({ type: 'longtask' });
-  let prev = null;
+  let prev = null, prevDom = [];
   const tick = (now) => {
     if (r.stop) return;
     charts.forEach((c, i) => { g.clearRect(0, i * H, W, H); g.drawImage(c, 0, i * H, W, H); });
-    const px = g.getImageData(0, 0, W, small.height).data;
-    if (prev) { let d = 0; for (let k = 0; k < px.length; k += 4) d += Math.abs(px[k] - prev[k]) + Math.abs(px[k + 1] - prev[k + 1]) + Math.abs(px[k + 2] - prev[k + 2]); r.t.push(now); r.diff.push(d); }
-    else r.t.push(now), r.diff.push(0);
-    prev = px;
+    const px = charts.length ? g.getImageData(0, 0, W, small.height).data : [];
+    const ds = domSig();
+    if (prev) {
+      let d = 0;
+      for (let k = 0; k < px.length; k += 4) d += Math.abs(px[k] - prev[k]) + Math.abs(px[k + 1] - prev[k + 1]) + Math.abs(px[k + 2] - prev[k + 2]);
+      for (let k = 0; k < Math.max(ds.length, prevDom.length); k++) d += Math.abs((ds[k] ?? 0) - (prevDom[k] ?? 0));
+      r.t.push(now); r.diff.push(d);
+    } else r.t.push(now), r.diff.push(0);
+    prev = px; prevDom = ds;
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -66,6 +83,7 @@ ap.add_argument("--charts", default="chart-rolling,chart-rolling-hours")
 ap.add_argument("--profile", action="store_true")
 ap.add_argument("--scroll", default="rolling-card", help="the card scrolled to near the top (200 px down) before each scenario")
 ap.add_argument("--open", default="", help="a card id to open from the gallery before each scenario (after --scroll)")
+ap.add_argument("--dom", default="", help="selectors of HTML/SVG graph parts to track instead of canvases")
 ap.add_argument("--size", default="1280,1400", help="the window's width,height")
 args = ap.parse_args()
 names = args.scenarios or list(SCENARIOS)
@@ -112,7 +130,7 @@ try:
         if sc["setup"]:
             js(sc["setup"])
         time.sleep(3)  # long enough for any setup morph (scaledMs tops out at 2.2 s) to settle
-        js(f"window.__rec({charts})")
+        js(f"window.__rec({charts}, {json.dumps(args.dom)})")
         time.sleep(0.3)
         if args.profile:
             call("Profiler.enable")
@@ -129,6 +147,7 @@ try:
                 call("Input.dispatchMouseEvent", type="mouseMoved", x=x + (track["right"] - b["right"] - 4) * k / 40, y=y, button="left")
                 time.sleep(1.5 / 40)
             call("Input.dispatchMouseEvent", type="mouseReleased", x=x + track["right"] - b["right"] - 4, y=y, button="left", clickCount=1)
+            released = js("performance.now()")
         else:
             js(sc["action"])
         time.sleep(sc["seconds"])
@@ -150,6 +169,11 @@ try:
         big = max(range(len(moves)), key=lambda i: moves[i])
         at = t[keep[big]] - start
         print(f"{name:11} {frames}  |  jump {moves[big] / total:4.0%} at {at:5.0f} ms (that frame took {dts[big]:.0f} ms)")
+        if os.environ.get("TRACE"):
+            print("   trace (ms, change):", " ".join(f"{t[keep[i]] - start:.0f}:{moves[i]:.0f}" for i in range(len(moves)) if moves[i]))
+        if name == "drag":
+            after = [i for i in range(len(moves)) if t[keep[i]] > released and moves[i] > max(moves) * 0.02]
+            print(f"{'':11} settled {(t[keep[after[-1]]] - released) if after else 0:5.0f} ms after let-go  ({len(after)} visible frames after it)")
         if prof:
             nodes = {n["id"]: n["callFrame"] for n in prof["nodes"]}
             self_ms = {}

@@ -4,9 +4,9 @@
 // Segments are kept per artist, so changing the period slides and resizes the ones that stay (colors and identity preserved), grows newcomers from nothing and collapses whoever leaves.
 
 import { rangeHours } from "./aggregate.js";
-import { ENTER_MS, MORPH_MS, dur, easeInOut, flip, tweenNumber } from "./motion.js";
+import { ENTER_MS, dur, easeInOut, flip, tweenNumber } from "./motion.js";
 import { coverFor, knownCover } from "./covers.js";
-import { shownName } from "./state.js";
+import { shownName, follow } from "./state.js";
 import { tune } from "./tune.js";
 import { esc, fmtDay, fmtHours } from "./format.js";
 import { showTip, hideTip, tipHead, tipMuted } from "./tip.js";
@@ -109,7 +109,7 @@ function frame(p) {
 
 function glide() {
   cancelAnimationFrame(raf);
-  const ms = dur(MORPH_MS);
+  const { ms: tier, ease } = follow(), ms = dur(tier);
   const moving = [...entries.values()].some((e) => e.from.x !== e.to.x || e.from.w !== e.to.w);
   const done = () => {
     raf = 0;
@@ -127,7 +127,7 @@ function glide() {
   const tick = (now) => {
     const t = Math.min(1, (now - t0) / ms);
     if (t === 1) return done();
-    frame(easeInOut(t));
+    frame(ease.js(t));
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
@@ -322,7 +322,7 @@ export function updateMix(next) {
   // Without "Everyone else" the bar only counts the artists shown
   $("mix-total-label").textContent = hasOther ? "Total listening" : `Shown ${ctx.noun?.many ?? "artists"}`;
   const totalEl = $("mix-total");
-  if (total) tweenNumber(totalEl, total, { format: fmtHours });
+  if (total) tweenNumber(totalEl, total, { format: fmtHours, ms: follow().ms, ease: follow().ease.js });
   else {
     cancelAnimationFrame(totalEl._raf);
     totalEl._num = 0;
@@ -332,6 +332,7 @@ export function updateMix(next) {
   bar.setAttribute("aria-label", `Listening mix: ${names.map((n, i) => `${shownName(n)} ${total ? Math.round((hours[i] / total) * 100) : 0}%`).join(", ")}`);
 
   const first = entries.size === 0;
+  const tier = follow(); // (a drag of the period chases; anything else morphs)
 
   // Targets in the new order
   const target = new Map();
@@ -377,7 +378,7 @@ export function updateMix(next) {
     const off = hidden.has(name);
     e.off = off;
     e.seg.classList.toggle("off", off);
-    tweenNumber(e.hoursEl, hours[i], { format: fmtHours });
+    tweenNumber(e.hoursEl, hours[i], { format: fmtHours, ms: tier.ms, ease: tier.ease.js });
     const other = hasOther && i === names.length - 1;
     e.rowName.textContent = other ? shownName(name) : ctx.title?.(name) ?? name; // from the user's files
     e.rowBy.textContent = other ? "" : ctx.by?.(name) ?? "";
@@ -402,7 +403,7 @@ export function updateMix(next) {
   });
   for (const e of entries.values()) if (e.leaving) { e.from = { x: e.x, w: e.w }; e.row.remove(); }
   list.replaceChildren(...names.map((n) => entries.get(n).row));
-  flip(rowsBefore, new Map(names.map((n) => [n, entries.get(n).row])));
+  flip(rowsBefore, new Map(names.map((n) => [n, entries.get(n).row])), { ms: tier.ms, easing: tier.ease.css });
 
   if (first) {
     for (const e of entries.values()) { e.x = e.to.x; e.w = e.to.w; e.from = e.to; }
