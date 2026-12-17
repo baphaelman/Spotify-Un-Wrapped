@@ -15,7 +15,7 @@
 // the item (the chart's palette slots); a slice under an item takes its color, lighter the deeper it lies. Hovering
 // lights the item everywhere on the page, pins show as in every graph (litLook), and the hidden ones are left out.
 
-import { $, state, noun, NOUN, shownPlays, putOff, hooks, OTHER, otherLabel, fitH, refit } from "./state.js";
+import { $, state, noun, NOUN, shownPlays, putOff, hooks, OTHER, otherLabel, fitH, refit, follow } from "./state.js";
 import { tune } from "./tune.js";
 import { focusArtist } from "./charts.js";
 import { ENTER_MS, MORPH_MS, dur, easeInOut, easeOut, litLook } from "./motion.js";
@@ -949,7 +949,8 @@ export function paintSunburst(plays) {
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", `Inside your top ${noun().many}: ` + root.kids.map((k) => `${k.shown} ${fmtShare(k.value / (total || 1))}`).join(", "));
   restyle();
-  glide(first ? dur(ENTER_MS) : dur(MORPH_MS), first ? easeOut : easeInOut);
+  const tier = follow(); // (a drag of the period chases; anything else morphs)
+  glide(first ? dur(ENTER_MS) : dur(tier.ms), first ? easeOut : tier.ease.js);
 }
 
 $("sunburst-other").addEventListener("change", () => paintSunburst());
