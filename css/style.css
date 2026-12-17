@@ -738,7 +738,22 @@ button.ghost:hover { background: var(--border); }
 .ridge-name.on { opacity: 1; pointer-events: auto; }
 .ridge-name.pinned { color: var(--text-primary); font-weight: 600; }
 .ridge-name.focus { color: var(--text-primary); }
-@media (prefers-reduced-motion: reduce) { .ridge-name { transition: none; } }
+/* The ridges' scale, in the plot's right margin (48px), standing on the bottom baseline (charts/rolling.js paintRidgeScale):
+   a capped bar as tall as its number of hours per week, the number above it. Only transforms move, never a size */
+.ridge-scale {
+  position: absolute; top: 0; right: 0; width: 48px; height: 0; opacity: 0;
+  transition: transform var(--ridge-ms, var(--motion-morph)) var(--ease-in-out), opacity var(--ridge-ms, var(--motion-morph)) var(--ease-in-out);
+}
+.ridge-scale.on { opacity: 1; }
+.ridge-scale > *, .ridge-scale-top > * { position: absolute; left: 8px; bottom: 0; }
+.ridge-scale-line {
+  left: 11px; width: 1px; height: 100px; background: var(--text-muted); transform-origin: bottom;
+  transition: transform var(--ridge-ms, var(--motion-morph)) var(--ease-in-out);
+}
+.ridge-scale-cap { width: 7px; height: 1px; background: var(--text-muted); }
+.ridge-scale-top { left: 0; width: 48px; height: 0; transition: transform var(--ridge-ms, var(--motion-morph)) var(--ease-in-out); }
+.ridge-scale-top > .ridge-scale-label { left: 0; bottom: 4px; font-size: 11px; line-height: 1; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .ridge-name, .ridge-scale, .ridge-scale-line, .ridge-scale-top { transition: none; } }
 /* First listen's key, right of the plot while its names would overlap beside their dots (charts/discovery.js paintFoundKey):
    each after a dash of its color, in the period bar's order. 152px is FOUND_KEY_W (168) less a gap; its top is the
    chart's margin and its grid's top. */

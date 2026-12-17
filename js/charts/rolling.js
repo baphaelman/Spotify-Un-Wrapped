@@ -1,7 +1,7 @@
 // Top Artists View (renderRolling) and Hours per week, the strip under it: their morphs, pans and ridges, and the
 // hooks the rest of the page follows them by. Read docs/rolling-chart.md before changing this file.
 
-import { FADE_MS, MORPH_MS, EASE_IN_OUT, drawnShapes, setOptionFaded, easeInOut, travel, dur, litLook, isLitLook } from "../motion.js";
+import { FADE_MS, MORPH_MS, EASE_IN_OUT, drawnShapes, setOptionFaded, easeInOut, travel, dur, litLook, isLitLook, tweenNumber } from "../motion.js";
 import { shownName, putOff, owes, pan, onPan, endPan } from "../state.js";
 import { tune } from "../tune.js";
 import { tokens, mix } from "../colors.js";
@@ -155,7 +155,7 @@ function paintRidgeNames(el, at, ms, pinned, colors, act) {
   if (!box) return;
   box._act = act;
   box.style.setProperty("--ridge-ms", `${ms}ms`);
-  const have = new Map([...box.children].map((n) => [n.dataset.artist, n]));
+  const have = new Map([...box.querySelectorAll(".ridge-name")].map((n) => [n.dataset.artist, n])); // (not the scale beside them)
   for (const [name, y] of at) {
     let n = have.get(name);
     const place = `translateY(${y - NAME_H / 2}px)`;
@@ -183,10 +183,49 @@ function paintRidgeNames(el, at, ms, pinned, colors, act) {
     setTimeout(() => !n.classList.contains("on") && n.remove(), ms);
   }
 }
+// The ridges' scale: one key at the right edge, where the hours axis sits as lines, read for every row since they all
+// share one scale. A bar as tall as a round number of hours per week, standing on the bottom ridge's baseline, under
+// its number. It keeps its number while the bar stays SCALE_MIN…SCALE_MAX px tall, so a morph mostly just resizes the
+// bar; a new number counts there as the bar resizes, on the same clock (ms). It fades in and out with the ridges.
+// HTML beside the names, so it glides as they do.
+const SCALE_STEPS = [0.5, 1, 2, 5, 10, 20, 50, 100, 200];
+const SCALE_MIN = 20, SCALE_MAX = 72, SCALE_AIM = 40;
+const SCALE_LINE = 100; // the bar's line as drawn, before its scale (.ridge-scale-line in css/style.css)
+function paintRidgeScale(el, on, k, floorY, ms) {
+  const box = el.parentElement.querySelector(".ridge-names");
+  if (!box) return;
+  let key = box.querySelector(".ridge-scale");
+  if (!key) {
+    key = document.createElement("div");
+    key.className = "ridge-scale";
+    // (moved by transforms alone, so a morph or a drag never lays the page out: the bar is a line scaled up from the
+    // baseline, its top cap and number riding up with it)
+    key.innerHTML = '<span class="ridge-scale-line"></span><span class="ridge-scale-cap"></span><span class="ridge-scale-top"><span class="ridge-scale-label"></span><span class="ridge-scale-cap"></span></span>';
+    box.append(key);
+  }
+  const shown = on && k > 0;
+  let v = key._v;
+  if (shown && (!v || v * k < SCALE_MIN || v * k > SCALE_MAX)) v = SCALE_STEPS.reduce((b, x) => (Math.abs(x * k - SCALE_AIM) < Math.abs(b * k - SCALE_AIM) ? x : b));
+  // (a drag renders every frame, mostly with nothing new here: only what changed is written)
+  const look = shown ? [ms, floorY, v * k, v].join() : "off";
+  if (key._look === look) return;
+  key._look = look;
+  key.style.setProperty("--ridge-ms", `${ms}ms`);
+  key.classList.toggle("on", shown);
+  if (!shown) return;
+  const first = !key._v;
+  key._v = v;
+  key.style.transform = `translateY(${floorY}px)`;
+  key.querySelector(".ridge-scale-line").style.transform = `scaleY(${(v * k) / SCALE_LINE})`;
+  key.querySelector(".ridge-scale-top").style.transform = `translateY(${-v * k}px)`;
+  if (first) key.getBoundingClientRect(); // (so it fades in where it stands)
+  const label = key.querySelector(".ridge-scale-label");
+  if (label._num !== v) tweenNumber(label, v, { format: (n) => `${n < 1 ? n.toFixed(1) : Math.round(n)} h/wk`, ms });
+}
 // The hovered artist's name lights with its line
 function litRidgeName(el, name) {
   const box = el.parentElement.querySelector(".ridge-names");
-  for (const n of box?.children ?? []) n.classList.toggle("focus", n.dataset.artist === name && n.classList.contains("on"));
+  for (const n of box?.querySelectorAll(".ridge-name") ?? []) n.classList.toggle("focus", n.dataset.artist === name && n.classList.contains("on"));
 }
 let relaying = false; // a hover passed from one to the other isn't passed back
 // The hours axis top for a tallest line m: a little headroom, rounded up to a step that grows with m (0.5 h under 5,
@@ -1271,6 +1310,7 @@ export function renderRolling(el, data, names, window, zoom, mode = "share", has
     const want = nameRows.map((n) => STRIP_TOP + plotH - px(names.indexOf(n)));
     const put = nudge(want, NAME_H + 1, STRIP_TOP + NAME_H / 2, STRIP_TOP + plotH);
     const at = nameRows.map((n, r) => [n, put[r]]);
+    paintRidgeScale(el, ridge, ridgeK, STRIP_TOP + plotH, dur(ms));
     paintRidgeNames(el, at, dur(ms), new Set([...base].map((k) => names[k])), new Map(names.map((n, k) => [n, colors[k]])), {
       hover: (n) => rollingState.get(el)?.focusArtist?.(n),
       // (kept lit through the re-render, as a click on the plot is, see zrClick)
