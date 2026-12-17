@@ -44,18 +44,23 @@ export function setupBrush(cb, done = () => {}) {
 
   track.addEventListener("pointerdown", (e) => {
     if (!model || !range || e.button) return;
-    // A preset's or a step's pan still gliding the window stops where the window is, on whole days, and the drag takes
-    // it from there (rather than the two fighting over it, the page taking a range between days)
+    // A preset's, a length's or a step's pan still gliding the window lands where it was going, and the press acts on
+    // that window (rather than the two fighting over it, or the page taking the in-between length as a Custom range).
+    // The window has jumped, so what was pressed is read from where it is now
+    const x = e.clientX - track.getBoundingClientRect().left;
+    let mode;
     if (pan) {
-      const at = { lo: Math.round(range.lo), hi: Math.round(range.hi) };
+      const { to } = pan;
       endPan();
-      emit(at.lo, at.hi);
+      emit(to.lo, to.hi);
+      const W = trackW();
+      mode = x >= xOf(range.lo, W) && x <= xOf(range.hi + 1, W) ? "m" : null;
+    } else {
+      const t = e.target;
+      mode = t.closest(".bh.l") ? "l" : t.closest(".bh.r") ? "r" : t.closest("#brush-win") ? "m" : null;
     }
-    const t = e.target;
-    let mode = t.closest(".bh.l") ? "l" : t.closest(".bh.r") ? "r" : t.closest("#brush-win") ? "m" : null;
     if (!mode) {
       // A click on the track puts the window there, centered, and carries on as a drag of the window
-      const x = e.clientX - track.getBoundingClientRect().left;
       const span = range.hi - range.lo;
       const lo = clamp(Math.round(model.first + (x / trackW()) * days()) - Math.floor(span / 2), model.min, model.end - span);
       emit(lo, lo + span);
