@@ -7,10 +7,10 @@
 // so the row morphs from one artist to the other (its parts glide, its color fades, its name crossfades); the rest
 // open and close where they are.
 
-import { flip, tweenNumber, dur, MORPH_MS, EASE_IN_OUT } from "./motion.js";
+import { flip, tweenNumber, dur } from "./motion.js";
 import { tune } from "./tune.js";
 import { fmtHours } from "./format.js";
-import { putOff, fitH, refit } from "./state.js";
+import { putOff, fitH, refit, follow, periodDrag } from "./state.js";
 
 const OTHER = "Everyone else";
 const ROOM = 11; // rows the horizontal list has room for: the most artists and Everyone else
@@ -84,6 +84,9 @@ export function updateSkips(next) {
   // (the list itself waits while the card is away, as every graph does; its data above is the thumbnail's now)
   if (putOff(card, () => updateSkips(ctx))) return;
   const list = $("skips-list");
+  // A drag of the period chases: the card's CSS morphs (bars, rows) take the chase tier meanwhile (style.css .chase)
+  const tier = follow();
+  card.classList.toggle("chase", periodDrag());
   const totals = new Map(ctx.reasons ?? []);
   if (ctx.reasons && ctx.other) totals.set(OTHER, othersOf(ctx.reasons, new Set(ctx.names)));
   const names = ctx.reasons ? [...ctx.names, ...(ctx.other ? [OTHER] : [])].filter((n) => !ctx.hidden.has(n) && totals.get(n)?.plays) : [];
@@ -116,13 +119,13 @@ export function updateSkips(next) {
     let r = rows.get(name);
     if (!r) { rows.set(name, (r = makeRow(name))); entering.push(name); }
     const i = ctx.names.indexOf(name);
-    recolor(r.row, name === OTHER ? "var(--other)" : `var(--series-${(ctx.slots?.[i] ?? i) + 1})`, handed.has(name));
+    recolor(r.row, name === OTHER ? "var(--other)" : `var(--series-${(ctx.slots?.[i] ?? i) + 1})`, handed.has(name), tier);
     const { plays: n, skip, pick, both, hours } = totals.get(name);
     // picked (and not skipped) / played through / skipped
     [pick - both, n - skip - pick + both, skip].forEach((v, k) => (r.parts[k].style.flexGrow = v / n));
-    tweenNumber(r.pickEl, (pick / n) * 100, { format: (v) => pct(v / 100) });
-    tweenNumber(r.skipEl, (skip / n) * 100, { format: (v) => pct(v / 100) });
-    retitle(r, name === OTHER ? OTHER : ctx.title?.(name) ?? name, handed.has(name)); // from the user's files
+    tweenNumber(r.pickEl, (pick / n) * 100, { format: (v) => pct(v / 100), ms: tier.ms, ease: tier.ease.js });
+    tweenNumber(r.skipEl, (skip / n) * 100, { format: (v) => pct(v / 100), ms: tier.ms, ease: tier.ease.js });
+    retitle(r, name === OTHER ? OTHER : ctx.title?.(name) ?? name, handed.has(name), tier); // from the user's files
     const pinned = ctx.pins.has(name);
     r.row.classList.toggle("pinned", pinned);
     r.row.classList.toggle("other", name === OTHER);
@@ -148,21 +151,21 @@ export function updateSkips(next) {
       const next = oldNames.slice(oldNames.indexOf(name) + 1).find((n) => names.includes(n));
       el.style.pointerEvents = "none";
       place(el, edge(names, next, h), 0);
-      fade(el, true).then(() => el.remove());
+      fade(el, true, tier).then(() => el.remove());
     }
     void list.offsetHeight; // the newcomers start closed
     names.forEach((n, i) => place(rows.get(n).row, i * h, h));
-    for (const name of entering) fade(rows.get(name).row, false);
+    for (const name of entering) fade(rows.get(name).row, false, tier);
   } else {
     // Everyone else is last, so it can grow and shrink in place without moving the other rows
-    for (const [, el] of leaving) { el.style.order = names.length; resize(el, true).then(() => el.remove()); }
-    if (rows.has(OTHER) && !before.has(OTHER)) resize(rows.get(OTHER).row, false);
+    for (const [, el] of leaving) { el.style.order = names.length; resize(el, true, tier).then(() => el.remove()); }
+    if (rows.has(OTHER) && !before.has(OTHER)) resize(rows.get(OTHER).row, false, tier);
   }
   // The key's words sit over the middle of the top bar's parts, and glide with them
   const top = names.length ? totals.get(names[0]) : null;
   const keyParts = [...$("skips-head").querySelectorAll(".skips-key > span")];
   if (top) [top.pick - top.both, top.plays - top.skip - top.pick + top.both, top.skip].forEach((v, k) => (keyParts[k].style.flexGrow = v / top.plays));
-  if (!horizontal) flip(before, new Map(names.map((n) => [n, rows.get(n).row])));
+  if (!horizontal) flip(before, new Map(names.map((n) => [n, rows.get(n).row])), { ms: tier.ms, easing: tier.ease.css });
   dim();
   // Clicking to pin re-renders the chart, which drops its hover; while the pointer is still here, light them again
   if (under && rows.has(under) && focusName !== under) hover(under);
@@ -192,22 +195,22 @@ export function skipsRows() {
 }
 
 // A row's color; a row handed to a newcomer fades from the leaver's color to its own on the morph tier
-function recolor(el, color, glide) {
+function recolor(el, color, glide, tier) {
   const was = getComputedStyle(el).getPropertyValue("--skips-c");
   el.style.setProperty("--skips-c", color);
   if (!glide || !was) return;
   const now = getComputedStyle(el).getPropertyValue("--skips-c");
-  if (now !== was) el.animate({ "--skips-c": [was, now] }, { duration: dur(MORPH_MS), easing: EASE_IN_OUT.css });
+  if (now !== was) el.animate({ "--skips-c": [was, now] }, { duration: dur(tier.ms), easing: tier.ease.css });
 }
 
 // A row's name; a row handed to a newcomer crossfades it, the new name coming in halfway
-function retitle(r, text, glide) {
+function retitle(r, text, glide, tier) {
   clearTimeout(r.swap);
   r.shown = text;
-  if (!glide || r.who.textContent === text || !dur(MORPH_MS)) { r.who.textContent = text; return; }
+  if (!glide || r.who.textContent === text || !dur(tier.ms)) { r.who.textContent = text; return; }
   // From the opacity on screen, so a crossfade cut short carries on
-  r.who.animate({ opacity: [getComputedStyle(r.who).opacity, 0, 1] }, { duration: dur(MORPH_MS), easing: EASE_IN_OUT.css });
-  r.swap = setTimeout(() => (r.who.textContent = text), dur(MORPH_MS) / 2);
+  r.who.animate({ opacity: [getComputedStyle(r.who).opacity, 0, 1] }, { duration: dur(tier.ms), easing: tier.ease.css });
+  r.swap = setTimeout(() => (r.who.textContent = text), dur(tier.ms) / 2);
 }
 
 // A horizontal row's place in the list; its top and height glide there (CSS)
@@ -217,18 +220,18 @@ function place(el, y, size) {
 }
 
 // A newcomer fading in as it opens, or a leaver out as it closes (on the morph tier, not the dimming's fade)
-function fade(el, away) {
-  const a = el.animate({ opacity: away ? [1, 0] : [0, 1] }, { duration: dur(MORPH_MS), easing: EASE_IN_OUT.css, fill: away ? "forwards" : "none" });
+function fade(el, away, tier) {
+  const a = el.animate({ opacity: away ? [1, 0] : [0, 1] }, { duration: dur(tier.ms), easing: tier.ease.css, fill: away ? "forwards" : "none" });
   return a.finished.catch(() => {});
 }
 
 // A row growing from nothing to its height (or shrinking to nothing), fading with it
-function resize(el, away) {
+function resize(el, away, tier) {
   const h = `${el.offsetHeight}px`;
   const shut = { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 };
   const open = { height: h, opacity: 1 };
   el.style.overflow = "hidden";
-  const a = el.animate(away ? [open, shut] : [shut, open], { duration: dur(MORPH_MS), easing: EASE_IN_OUT.css });
+  const a = el.animate(away ? [open, shut] : [shut, open], { duration: dur(tier.ms), easing: tier.ease.css });
   const done = () => (el.style.overflow = "");
   return a.finished.then(done, done);
 }
