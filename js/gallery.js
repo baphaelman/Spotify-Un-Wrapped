@@ -307,10 +307,10 @@ function fitRoom() {
 }
 function fitCard(card) {
   const f = FIT[card.id], el = card.querySelector(f.el);
-  const H = card.offsetHeight;
+  const H = card.getBoundingClientRect().height; // (not offsetHeight: rounded, a pixel over could scroll the page)
   if (!room || !H || !el) return;
   const max = typeof f.max === "function" ? f.max(card) : f.max ?? Infinity;
-  const h = Math.floor(Math.max(f.min, Math.min(max, room - (H - el.offsetHeight))));
+  const h = Math.floor(Math.max(f.min, Math.min(max, room - (H - el.getBoundingClientRect().height))));
   if (Math.abs((fitH(card) ?? 0) - h) < 1) return;
   card.style.setProperty("--fit-h", `${h}px`);
   card.classList.add("fit");
