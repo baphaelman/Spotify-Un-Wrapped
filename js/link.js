@@ -67,3 +67,8 @@ export function clearLink() {
   clearTimeout(timer);
   history.replaceState(null, "", location.pathname);
 }
+
+// Back and Forward step through the gallery's open graphs (gallery.js), each entry with the address it had when
+// left. The view, period and pins aren't steps of that history (a change replaces the address), so the address
+// takes on what the page shows, rather than naming a period the page isn't showing
+addEventListener("popstate", () => writeLink(true));
