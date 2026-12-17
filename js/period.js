@@ -4,7 +4,7 @@ import * as agg from "./aggregate.js";
 import { currentZoom, setZoom } from "./charts.js";
 import { setupBrush, setBrushRange } from "./brush.js";
 import { dur, CHASE_MS, MORPH_MS, PAN_MS, scaledMs, EASE_IN_OUT, EASE_OUT } from "./motion.js";
-import { $, state, RESIZE_LOOK, extent, presetRange, presetOf, presetLabel, rangePlays, hooks, WINDOWS, endPan, putOff, setPeriodDrag } from "./state.js";
+import { $, state, RESIZE_LOOK, extent, presetRange, presetOf, presetLabel, rangePlays, hooks, WINDOWS, endPan, putOff, setPeriodDrag, drag, onDrag } from "./state.js";
 import { periodZoom, clampZoom, rollingSub, rawMemo, renderRollingChart, paintBrush, renderMix, chartArtists, sweepSmoothing, sweepWindow, setBrushMorph, dragEvery, endDragEvery, holdGrid, glideWindow } from "./rollingview.js";
 import { paintArtistKey } from "./key.js";
 import { fmtDay } from "./format.js";
@@ -28,6 +28,8 @@ const onScreen = (el) => {
 };
 
 // The bar's text and buttons, and the brush's window, for the current range
+let labelMeasured = false; // the label has glided once in this drag
+onDrag(() => (labelMeasured = false));
 export function syncPeriod(frame = true) {
   hooks.writeLink(); // (main.js: the address follows the period)
   const label = $("year-label");
@@ -37,7 +39,11 @@ export function syncPeriod(frame = true) {
   const { lo, hi } = state.range;
   const ends = lo === hi ? fmtDay(lo) : `${fmtDay(lo, yearOf(lo) === yearOf(hi) ? { month: "short", day: "numeric" } : undefined)} – ${fmtDay(hi)}`;
   const text = presetOf(state.range) === null ? (len ? fmtDay(lo) : ends) : presetLabel();
-  if (label.textContent !== text) {
+  // (while the window is dragged, after its first change, the label follows it as it is, the pointer's: measuring the
+  // button for a glide each frame laid the page out three times a frame)
+  if (drag.on && labelMeasured) label.textContent = text;
+  else if (label.textContent !== text) {
+    labelMeasured = drag.on;
     // A date is wider than a year, so the button grows or shrinks to fit, pushing the controls to its left along
     const button = $("year-button"), was = button.getBoundingClientRect().width;
     label.textContent = text;
@@ -55,7 +61,11 @@ export function syncPeriod(frame = true) {
   const e = extent();
   $("year-prev").disabled = p === null ? state.range.lo <= e.lo : sel.selectedIndex <= 0;
   $("year-next").disabled = p === null ? state.range.hi >= e.hi : sel.selectedIndex >= sel.options.length - 1;
-  for (const b of $("period-resize").children) b.setAttribute("aria-pressed", sameRange(state.range, resized(state.range, b.dataset.len)));
+  // (only what changed: each write wakes the segmented control's thumb, which measures the buttons)
+  for (const b of $("period-resize").children) {
+    const on = String(sameRange(state.range, resized(state.range, b.dataset.len)));
+    if (b.getAttribute("aria-pressed") !== on) b.setAttribute("aria-pressed", on);
+  }
   if (frame) setBrushRange(state.range);
 }
 

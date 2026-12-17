@@ -856,7 +856,7 @@ function queue(id, light = false) {
     else if (r.bottom > 0 && r.top < innerHeight) soon(el, () => paintThumb(id), 0);
     else soon(el, () => paintThumb(id), 1, dur(MORPH_MS));
   }
-  else if (back.has(el)) soon(el, () => paintThumb(id), 3, dur(MORPH_MS));
+  else if (back.has(el) && !drag.on) soon(el, () => paintThumb(id), 3, dur(MORPH_MS)); // (a drag's let-go asks again)
 }
 const quick = new Set(), QUICK = {};
 function together(id) {
@@ -982,7 +982,7 @@ hooks.followThumbs = (range) => {
 function calFollow(range, span, from = range) {
   const el = els.get("calendar-card");
   if (!cal) {
-    if (!range || !el || !onScreen(el) || !state.mixArgs) return;
+    if (!range || !el || !near.has(el) || !onScreen(el) || !state.mixArgs) return; // (near first: it doesn't lay the page out)
     const r = calendarThumbMove(document.getElementById("chart-calendar"), everyArgs("calendar-card"), { lo: from.lo, hi: from.lo }).rest(Math.round(from.lo), Math.round(from.hi));
     if (!r) return;
     const res = r.m.shift - from.lo / 7;

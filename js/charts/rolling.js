@@ -165,6 +165,13 @@ function paintRidgeNames(el, at, ms, pinned, colors, act) {
   box._act = act;
   box.style.setProperty("--ridge-ms", `${ms}ms`);
   const have = new Map([...box.querySelectorAll(".ridge-name")].map((n) => [n.dataset.artist, n])); // (not the scale beside them)
+  // A change of artists fades the leavers out in the first half of its time and the newcomers in over the second, so
+  // the two never stand over each other while the names that stay slide to their new places
+  const half = ms && [...have.values()].some((n) => n.classList.contains("on")) ? `${ms / 2}ms` : null;
+  const fade = (n, delay) => {
+    n.style.setProperty("--ridge-fade-ms", half ?? "");
+    n.style.setProperty("--ridge-fade-delay", (half && delay) || "");
+  };
   for (const [name, y] of at) {
     let n = have.get(name);
     const place = `translateY(${y - NAME_H / 2}px)`;
@@ -179,7 +186,9 @@ function paintRidgeNames(el, at, ms, pinned, colors, act) {
       n.style.transform = place;
       box.append(n);
       n.getBoundingClientRect(); // (so it fades in where it is)
-    }
+      fade(n, half);
+    } else if (!n.classList.contains("on")) fade(n, half); // (one coming back as it left)
+    else fade(n, null);
     n.style.transform = place;
     n.style.setProperty("--c", colors.get(name));
     n.classList.add("on");
@@ -188,6 +197,7 @@ function paintRidgeNames(el, at, ms, pinned, colors, act) {
     have.delete(name);
   }
   for (const n of have.values()) {
+    if (n.classList.contains("on")) fade(n, null);
     n.classList.remove("on", "focus");
     setTimeout(() => !n.classList.contains("on") && n.remove(), ms);
   }
