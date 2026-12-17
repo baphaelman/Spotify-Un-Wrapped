@@ -128,6 +128,10 @@ Measured with `PROFILE=console` on `dev/shot.py` around one click (Tracks view, 
   change's own, so its long frame lands before the others start moving rather than in their morphs; just off screen,
   it waits for the change's morph. A paint asked for again keeps its place in the queue (`soon`), so repeated asks
   never put it off, and the chart Top … View's thumbnail draws for it doesn't ask every thumbnail to paint again.
+  The quick thumbnails paint together, in one frame (thumbs.js `together`), first on a pan. While the period is
+  dragged the slow ones take turns with them rather than going first (they starved the rest until let-go). A change's
+  tiles keep its beat (thumbs.js `pace`): a pan's remaining time on its curve, then the artists' morph after it; a
+  let-go's chase, from its first tile's paint (period.js draws the last range and its artists as it's let go).
 - **Thumbnails slide with a pan** (a preset or a ‹ › step): Top … View, Hours per week and Discovery in one ECharts
   move rather than their cards' steps (thumbs.js "Sliding with a pan"). At the pan's start each on screen notes what it
   shows over both periods; its paint for the change draws that unanimated, then the new period's picture over both

@@ -158,12 +158,22 @@ export function endPan() {
 
 // While the period window is dragged (period.js sets it, from the first move to the last settle after let-go) every
 // graph is following a moving input: it morphs on CHASE_MS, easing out, each morph cut short by the next, instead of
-// restarting a full MORPH_MS each time. `periodDrag()` reads it; `follow()` is the tier to take: { ms, ease } with the
-// ease's `js`, `echarts` and `css` forms, as motion.js has them.
-let dragOn = false;
-export const periodDrag = () => dragOn;
-export const setPeriodDrag = (on) => void (dragOn = on);
-export const follow = () => (dragOn ? { ms: CHASE_MS, ease: EASE_OUT } : { ms: MORPH_MS, ease: EASE_IN_OUT });
+// restarting a full MORPH_MS each time. `periodDrag()` (or `drag.on`) reads it; `follow()` is the tier to take:
+// { ms, ease } with the ease's `js`, `echarts` and `css` forms, as motion.js has them. onDrag(fn) follows it: fn(true)
+// as it starts, fn(false) once it's over, after the page has drawn the let-go's last range and artists.
+export const drag = { on: false };
+const draggers = new Set();
+export function onDrag(fn) {
+  draggers.add(fn);
+  return () => draggers.delete(fn);
+}
+export const periodDrag = () => drag.on;
+export function setPeriodDrag(on) {
+  if (drag.on === on) return;
+  drag.on = on;
+  [...draggers].forEach((fn) => fn(on));
+}
+export const follow = () => (drag.on ? { ms: CHASE_MS, ease: EASE_OUT } : { ms: MORPH_MS, ease: EASE_IN_OUT });
 
 // Set by main.js at startup (renderAll, renderDependents, paintArtistKey, openPart, paintSunburst, paintRankRace)
 export const hooks = {};

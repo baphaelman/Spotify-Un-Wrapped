@@ -6,7 +6,7 @@
 //
 // THUMBS: card id -> (digest, tokens, box) => ECharts option. A contributed graph adds its own entry here.
 
-import { state, shownPlays, rangeTotals, OTHER, WINDOWS, catchUp, soon, onPan, pan, hooks, extent } from "./state.js";
+import { state, shownPlays, rangeTotals, OTHER, WINDOWS, catchUp, soon, onPan, pan, hooks, extent, drag, onDrag } from "./state.js";
 import { coverFor, knownCover } from "./covers.js";
 import { chart, clockShares, clockSmoothing, TILE_EDGE, clipBandEdges, EDGE_GAP, MONTH_SHADE } from "./charts.js";
 import { rankLines, rankKey } from "./rankrace.js";
@@ -739,12 +739,12 @@ function rings(el, d, t, box) {
   };
   const lerp = (a, b, p) => Object.fromEntries(Object.keys(b).map((k) => [k, (a[k] ?? b[k]) + (b[k] - (a[k] ?? b[k])) * p]));
   cancelAnimationFrame(svg.raf);
-  const ms = dur(first ? ENTER_MS : CHASE_MS);
+  const pc = !first && pace(), ms = pc ? pc.ms : dur(first ? ENTER_MS : CHASE_MS), ease = pc ? pc.ease : easeOut;
   const t0 = performance.now();
   const tick = (now) => {
     const p = ms ? Math.min(1, (now - t0) / ms) : 1;
     for (const [sh, a, b] of moves) {
-      sh.g = lerp(a, b, easeOut(p));
+      sh.g = lerp(a, b, ease(p));
       put(sh);
     }
     if (p < 1) return void (svg.raf = requestAnimationFrame(tick));
@@ -812,19 +812,58 @@ function paint() {
 // others start moving, so its long frame stops nothing mid-way; just off screen, it waits for the change's morph)
 const cost = new Map(); // thumbnail -> the most ms a paint of it has taken
 // (light: it's quick this time, as Top … View's and Hours per week's are, the chart already drawn, following it)
+// The quick ones paint together, in one frame, so a change moves them as one (a frame each, they set off one after
+// another, the last most of a pan late). While the period is dragged the slow ones take turns with them: each update
+// asks every tile again, and the slow ones going first every time left the rest still until the drag was let go.
 function queue(id, light = false) {
   const el = els.get(id);
   if (!el) return;
   owed.add(el);
   if (near.has(el) && el.offsetParent) {
-    const r = !light && (cost.get(el) ?? 0) > 16 && el.getBoundingClientRect();
+    const slow = !light && (cost.get(el) ?? 0) > 16, r = slow && !drag.on && el.getBoundingClientRect();
     if (slide?.from.has(id) && !slide.landed.has(id)) soon(el, () => paintThumb(id), r ? 0 : -1); // (sliding: before it falls behind, quick ones first)
+    else if (!slow) together(id);
     else if (!r) soon(el, () => paintThumb(id), 1);
     else if (r.bottom > 0 && r.top < innerHeight) soon(el, () => paintThumb(id), 0);
     else soon(el, () => paintThumb(id), 1, dur(MORPH_MS));
   }
   else if (back.has(el)) soon(el, () => paintThumb(id), 3, dur(MORPH_MS));
 }
+const quick = new Set(), QUICK = {};
+function together(id) {
+  quick.add(id);
+  soon(QUICK, () => {
+    const ids = [...quick];
+    quick.clear();
+    for (const id of ids) paintThumb(id);
+  }, slide ? -2 : 1); // (on a pan, first: they take what's left of it, so they're best set off early)
+}
+
+// ---------- One move per action ----------
+// A tile paints a frame or more after the change that asked (a frame at a time, state.js soon), so each would set off
+// on its own clock. While a beat runs, a tile's paint takes what's left of it, on the rest of its curve, so every
+// tile ends with the change, keeping its pace: a step's pan (and the artists' morph after it, as the chart's), a
+// drag's let-go (the chart's chase to the last range's artists).
+// (a let-go's beat starts with its first tile's paint: the chart's own redraw for it comes first)
+let beat = null; // { t0, ms, ease }
+const setBeat = (ms, ease, t0 = performance.now()) => void (beat = ms ? { t0, ms, ease } : null);
+function pace() {
+  if (!beat) return null;
+  beat.t0 ??= performance.now();
+  const a = (performance.now() - beat.t0) / beat.ms;
+  if (a >= 1) return (beat = null);
+  // (what's left of it too short to move in, it moves on its own)
+  const { ms, ease } = beat, ea = ease(a);
+  if (ms * (1 - a) < dur(FADE_MS)) return null;
+  return { ms: ms * (1 - a), ease: (u) => (ease(a + u * (1 - a)) - ea) / (1 - ea) };
+}
+onDrag((on) => {
+  // (a drag's own paints chase the pointer, each cut short by the next)
+  if (on) return void (beat = null);
+  setBeat(dur(CHASE_MS), easeOut, null);
+  paintThumbs();
+});
+
 // ---------- Sliding with a pan ----------
 // A preset or a step (state.js pan) slides the thumbnails drawn over time with the period, in one move rather than
 // their cards' steps. As the pan starts, each one on screen notes what it shows over both periods (from: its option,
@@ -850,7 +889,10 @@ onPan((p) => {
   if (slide?.pan !== p && !p.done) {
     if (slide) slideEnd();
     slideStart(p);
+    beat = { t0: slide.t0, ms: p.ms, ease: easeInOut };
   }
+  // (then the new artists morph in, as the chart's do)
+  if (p.done && !p.cut) setBeat(dur(MORPH_MS), easeInOut);
   const raster = slide?.pan === p && slide.raster;
   if (raster && state.mixArgs)
     paintRasterThumb(raster, document.getElementById("chart-raster"), { ...everyArgs("raster-card"), lo: Math.round(p.at.lo), hi: Math.round(p.at.hi) });
@@ -999,6 +1041,9 @@ function paintOne(id, el, t, fade = 0, land = false) {
     slide.landed.add(id);
   }
   if (land) option.animation = false;
+  // (a change's paint keeps the change's beat: pace)
+  const pc = !from && !land && !fade && !first && option.animation !== false && pace();
+  if (pc) Object.assign(option, { animationDurationUpdate: pc.ms, animationEasingUpdate: pc.ease });
   // After the first, nothing enters on ECharts' own entrance (a line drawn in from the left, a bar grown from nothing):
   // a newcomer appears where it goes and fades in (setOptionFaded, below). Discovery's new dots still grow in.
   if (!first && id !== "discovery-card") option.animationDuration = 0;
