@@ -11,6 +11,7 @@ import { tune } from "./tune.js";
 import { tokens, mix } from "./colors.js";
 import { esc, fmtH, MON } from "./format.js";
 import { HOUR } from "./aggregate.js";
+import { showTip, hideTip, tipHead, tipMuted } from "./tip.js";
 
 const weekday = (k) => (k + 3) % 7; // a day index's weekday, Monday 0
 // The same plays come as a new array from each paint, so they're compared by what they hold
@@ -139,30 +140,7 @@ function targetsOf(v, table) {
   return out;
 }
 
-// The hover card, one for the page, beside the pointer and under the sticky bar
-let tipEl = null;
-function showTip(html, x, y) {
-  if (!tipEl) {
-    tipEl = Object.assign(document.createElement("div"), { className: "canvas-tip" });
-    document.body.append(tipEl);
-  }
-  tipEl.innerHTML = html;
-  tipEl.classList.add("on");
-  const GAP = 16, EDGE = 8;
-  const { width: w, height: h } = tipEl.getBoundingClientRect();
-  const bar = document.querySelector(".filters.sticky")?.getBoundingClientRect().bottom ?? 0;
-  let left = x + GAP;
-  if (left + w > innerWidth - EDGE) left = x - GAP - w;
-  let top = y + GAP;
-  if (top + h > innerHeight - EDGE) top = y - GAP - h;
-  top = Math.max(Math.max(0, bar) + EDGE, top);
-  tipEl.style.transform = `translate(${Math.max(EDGE, left)}px, ${top}px)`;
-}
-const hideTip = () => tipEl?.classList.remove("on");
-
-const tipTitle = (color, name) =>
-  `<div style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:4px;background:${color};border-radius:1px"></span><b>${esc(shownName(name))}</b></div>`;
-const tipMuted = (s) => `<div class="muted">${s}</div>`;
+const tipTitle = (color, name) => tipHead(color, esc(shownName(name)));
 
 // The pointer: what's under it (pick returns { name, html } or null) lights its artist across the page and shows
 // the card; a click pins

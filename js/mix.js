@@ -8,7 +8,8 @@ import { ENTER_MS, MORPH_MS, dur, easeInOut, flip, tweenNumber } from "./motion.
 import { coverFor, knownCover } from "./covers.js";
 import { shownName } from "./state.js";
 import { tune } from "./tune.js";
-import { fmtDay, fmtHours } from "./format.js";
+import { esc, fmtDay, fmtHours } from "./format.js";
+import { showTip, hideTip, tipHead, tipMuted } from "./tip.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,6 +56,9 @@ function makeEntry(name) {
     el.addEventListener("pointerenter", () => hover((under = name)));
     el.addEventListener("pointerleave", () => hover((under = null)));
   }
+  // A segment's hover card says in full what a thin one has no room for (the tile below names it too)
+  seg.addEventListener("pointermove", (ev) => (e.tip && !e.leaving ? showTip(e.tip, ev.clientX, ev.clientY) : hideTip()));
+  seg.addEventListener("pointerleave", hideTip);
   seg.addEventListener("click", () => e.pinnable && !e.off && ctx.pins.toggle(name));
   // A hidden one's tile brings it back, like its chip in the period bar's key
   const act = () => e.pinnable && (e.off ? ctx.pins.hide(name) : ctx.pins.toggle(name));
@@ -390,7 +394,11 @@ export function updateMix(next) {
     e.tab.setAttribute("aria-label", e.tab.title);
     e.tab.setAttribute("aria-pressed", !off);
     const share = e.to.w;
-    e.card.title = e.seg.title = off ? "" : `${pinned ? "Click to unpin · " : e.pinnable ? "Click to pin · " : ""}${e.rowName.textContent}${by} · ${(share * 100).toFixed(share < 0.1 ? 1 : 0)}% · ${fmtHours(hours[i])}`;
+    const pct = `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`, action = pinned ? "Click to unpin" : e.pinnable ? "Click to pin" : "";
+    e.card.title = off ? "" : `${action ? action + " · " : ""}${e.rowName.textContent}${by} · ${pct} · ${fmtHours(hours[i])}`;
+    const n = ctx.plays?.get(name);
+    e.tip = off ? null : tipHead(color, esc(e.rowName.textContent)) + (by ? tipMuted(esc(by.trim())) : "") +
+      `<div>${pct} · ${fmtHours(hours[i])}${n != null ? ` · ${n.toLocaleString()} ${n === 1 ? "play" : "plays"}` : ""}</div>` + (action ? tipMuted(action) : "");
   });
   for (const e of entries.values()) if (e.leaving) { e.from = { x: e.x, w: e.w }; e.row.remove(); }
   list.replaceChildren(...names.map((n) => entries.get(n).row));
