@@ -2,3 +2,15 @@
 
 - [ ] **Personalized share cards.** Let someone turn a selected artist, song, or listening period into a poster they would want to post. Show the music, one meaningful number, and the date range. Keep the existing graph download available.
 - [ ] **Give the music more room.** Move the feedback invitation to a quiet help or footer link and put the community invitation in the Community tab. Keep sharing opt-in and show what gets sent before someone agrees. *(Started: the landing page's checkbox is now a card on the Community tab, with a preview of what's sent. Still to do: the top bar's "Share with the community" button and the feedback invitation.)*
+- [ ] **Invite contributions.** Add a `CONTRIBUTING.md` and a call for contributions in `README.md`: people make their own graphs and send PRs, or ask for one through "Missing something?" (that form is the suggest-a-graph button; don't add another). *(Asked 2026-11-22, not started.)*
+- [ ] **Community charts need 10 people, not 5.** Raise `min_crowd` and the literal `>= 5` for listeners in `supabase/schema.sql` (the page text reads `minCrowd`, so it follows). Ask first whether the per-artist `having count(*) >= min_crowd` floor should also become 10 or stay a separate privacy floor. A schema change needs a deploy (`docs/backend.md`).
+- [ ] **Shows view (later).** Podcasts by show and episode, audiobooks by title, from the extended export's `episode_show_name`, `episode_name`, `audiobook_title`, `audiobook_chapter_title` and the account export's `StreamingHistory_podcast_*.json`. Today the page only says how many podcast and audiobook hours were left out. It's a new view, so propose a plan first.
+
+## Known bugs
+
+- [ ] A history shorter than "Days per slice" leaves Top … View and Hours per week blank with no note (`agg.rolling` gives no points).
+- [ ] 3M/6M stepping drifts a few days when a window ends on the 29th–31st (adding months spills over, `js/period.js`).
+
+## Decided, don't re-propose
+
+- **Deezer picture fallback:** built, then dropped. Its terms forbid stored copies, unapproved apps and association with another company's trademark.
