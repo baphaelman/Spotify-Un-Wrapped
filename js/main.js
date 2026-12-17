@@ -614,7 +614,9 @@ function showDashboard(range = null) {
   showView("you");
   const sel = $("year-filter");
   // (a history within one year has only "All time": the year would be the same days, a › that goes nowhere)
-  const years = agg.years(state.raw);
+  // (a year all inside the history's near-empty lead-in isn't offered: the charts and the timeline start after it)
+  const start = agg.listeningStart(state.raw);
+  const years = agg.years(state.raw).filter((y) => agg.dayIndex(new Date(y, 11, 31).getTime()) >= start);
   sel.replaceChildren(new Option("All time", "all"), ...(years.length > 1 ? years : []).map((y) => new Option(y, y)));
   const e = extent();
   setBrushData(e.lo, e.hi);

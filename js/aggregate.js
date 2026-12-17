@@ -322,6 +322,18 @@ export function leadIn(totals) {
   return typical ? totals.findIndex((x) => x >= typical * START_MIN_SHARE) : -1;
 }
 
+// The day listening really begins: past the history's near-empty lead-in, by the rule rolling() trims it with
+// (leadIn), over windows of a season, so a busy week among stray plays doesn't count as the start (with short windows
+// it would: the chart's start moves with its window). The timeline starts about there, so a year that ends before
+// it has nothing to show.
+export function listeningStart(plays, window = 90) {
+  if (!plays.length) return 0;
+  const { first, len, tb } = dailyTable(plays, [], false);
+  const totals = [];
+  for (let k = 0; k + window <= len; k++) totals.push(tb.everyone[k + window] - tb.everyone[k]);
+  return first + Math.max(0, leadIn(totals)) + (totals.length ? Math.floor(window / 2) : 0);
+}
+
 // Port of rolling_window.py: a centered rolling sum of daily hours per artist,
 // converted to each artist's share of listening at that point in time.
 // Edges where the window doesn't fully fit are dropped (pandas min_periods=window).
