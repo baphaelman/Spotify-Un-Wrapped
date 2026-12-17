@@ -68,7 +68,7 @@ All in `js/` unless noted; each file's own comments have the details.
 - `motion.js`: timing tiers and easings, `setOptionFaded`, `sweep`, `travel`, `tweenNumber`, `flip`, `dur`, `litLook`.
 - `state.js`: `state`, small readers (`rangePlays`, `shownPlays`, `presetRange`, `chartColor`…), `hooks`, `WINDOWS`,
   `MAX_PINS`. **The period is `state.range`, `{lo, hi}` inclusive day indices, not a year;** presets set it, a brush
-  pick shows as "Custom". `state.mixArgs` is the rolling chart's artists, slots and pins as its followers last drew
+  pick shows as "Custom". `periodDrag()` / `follow()` say whether the period window is being dragged and which tier (CHASE_MS out, or MORPH_MS in-out) a morph takes. `state.mixArgs` is the rolling chart's artists, slots and pins as its followers last drew
   them: graphs read it there, not from `rollingview.js`.
 - `main.js`: entry point: loading, tabs, controls, sharing, the view switch, `renderAll` / `renderDependents`.
 - `period.js`: the sticky bar's period controls and live dragging (`liveRender`). `brush.js`: its timeline and window.

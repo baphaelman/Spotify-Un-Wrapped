@@ -23,6 +23,13 @@ matches what is moving.
   state to another. Out (`EASE_OUT`, `--ease-out`) for anything that answers the pointer or arrives, so it
   responds at once and settles. Each comes as a JS function, an ECharts name and a CSS curve. The only
   other is `sweep`'s smoothstep, because its linear segments would make a cubic jump.
+- **A drag of the period window is a moving input.** `state.js` knows when one is on (`periodDrag()`, set by `period.js`
+  from the first move until the last settle after let-go), and `follow()` gives the tier to take: `{ ms, ease }`,
+  CHASE_MS and out while it is on, MORPH_MS and in-out otherwise, each with `.js`, `.echarts` and `.css` forms. Every
+  graph the window drives takes its morph's duration and easing from it (an ECharts update's
+  `animationDurationUpdate`, a JS tween, `flip`, `tweenNumber`; a card's CSS morphs through a class that swaps
+  `--motion-morph`, as `#skips-card.chase`). A morph that restarts on every update must start from what is on screen
+  (its current value, a bar's eased width), never from the previous update's target.
 - **Nothing snaps.** Every change on screen tweens: positions, sizes, colors, outlines, opacity. Only a
   drag tracks the pointer directly. ECharts applies style changes instantly, so restyle charts with
   `setOptionFaded` (`FADE_MS` for hover, `MORPH_MS` alongside a data morph), never a bare `setOption`.
