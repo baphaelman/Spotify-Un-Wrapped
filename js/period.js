@@ -13,6 +13,7 @@ const renderAll = (...a) => hooks.renderAll(...a); // main.js
 const renderDependents = () => hooks.renderDependents(); // main.js
 
 const spanOf = (r) => r.hi - r.lo + 1;
+const yearOf = (d) => agg.dayToDate(d).getFullYear();
 
 // On a phone the bar's first rows (the views, the count, the lengths and presets) scroll away with the page and only
 // the timeline and the key stay: the bar sticks this far above the top (css --bar-lift)
@@ -32,7 +33,10 @@ export function syncPeriod(frame = true) {
   const label = $("year-label");
   // A length picked from the buttons (3m, 1y…) names the day it starts, rather than "Custom"
   const len = [...$("period-resize").children].some((b) => sameRange(state.range, resized(state.range, b.dataset.len)));
-  const text = presetOf(state.range) === null && len ? fmtDay(state.range.lo) : presetLabel();
+  // (a range picked any other way, with the brush's handles or keys, names both its ends: "Mar 4 – Aug 19, 2024")
+  const { lo, hi } = state.range;
+  const ends = lo === hi ? fmtDay(lo) : `${fmtDay(lo, yearOf(lo) === yearOf(hi) ? { month: "short", day: "numeric" } : undefined)} – ${fmtDay(hi)}`;
+  const text = presetOf(state.range) === null ? (len ? fmtDay(lo) : ends) : presetLabel();
   if (label.textContent !== text) {
     // A date is wider than a year, so the button grows or shrinks to fit, pushing the controls to its left along
     const button = $("year-button"), was = button.getBoundingClientRect().width;
