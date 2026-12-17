@@ -8,6 +8,7 @@
 #   frames   median / p95 / max frame time and the frames over 50 ms; "blocked" is the long tasks' total
 #   jump     the biggest one-frame change as a share of the whole change, and when it came (ms after the action).
 #            Over ~30% with a frame time near the median is a cut; check that moment with shot.py CLICK_JS/CLICK_TIMES.
+#   --open <card id>  opens that graph from the gallery first; --size w,h  the window (default 1280,1400)
 #   --scroll <card id>  scrolls that card into view instead of the rolling chart's (cards well off screen aren't drawn)
 #   --profile  also samples the CPU through each action and prints the functions with the most self time, and the
 #              share spent in native code ("(program)": mostly drawing the charts' canvases)
@@ -64,6 +65,8 @@ ap.add_argument("--seconds", type=float, default=3)
 ap.add_argument("--charts", default="chart-rolling,chart-rolling-hours")
 ap.add_argument("--profile", action="store_true")
 ap.add_argument("--scroll", default="rolling-card", help="the card scrolled to near the top (200 px down) before each scenario")
+ap.add_argument("--open", default="", help="a card id to open from the gallery before each scenario (after --scroll)")
+ap.add_argument("--size", default="1280,1400", help="the window's width,height")
 args = ap.parse_args()
 names = args.scenarios or list(SCENARIOS)
 if "custom" in names:
@@ -71,7 +74,7 @@ if "custom" in names:
 
 with socket.socket() as s:
     s.bind(("127.0.0.1", 0)); PORT = s.getsockname()[1]
-proc, page = brave.start(["--window-size=1280,1400", "about:blank", "--host-resolver-rules=MAP qvsoxqeuvpnryitechsf.supabase.co ~NOTFOUND"], PORT)
+proc, page = brave.start([f"--window-size={args.size}", "about:blank", "--host-resolver-rules=MAP qvsoxqeuvpnryitechsf.supabase.co ~NOTFOUND"], PORT)
 try:
     ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=120)
     n = [0]
@@ -89,7 +92,7 @@ try:
     call("Runtime.enable")
     call("Network.enable")
     call("Network.setCacheDisabled", cacheDisabled=True)
-    call("Emulation.setDeviceMetricsOverride", width=1280, height=1400, deviceScaleFactor=1, mobile=False)
+    call("Emulation.setDeviceMetricsOverride", width=int(args.size.split(",")[0]), height=int(args.size.split(",")[1]), deviceScaleFactor=1, mobile=False)
     call("Page.navigate", url=f"http://localhost:{args.port}/test.html?v={time.time_ns()}")
     t0 = time.time()
     while not (js("document.title") or "").startswith("DONE"):
@@ -103,6 +106,9 @@ try:
     for name in names:
         sc = SCENARIOS[name]
         js(f"window.scrollTo(0, document.getElementById('{args.scroll}').offsetTop - 200)")
+        if args.open:
+            js(f"document.getElementById('thumb-{args.open}').closest('.gal-tile').click()")
+            time.sleep(1.5)
         if sc["setup"]:
             js(sc["setup"])
         time.sleep(3)  # long enough for any setup morph (scaledMs tops out at 2.2 s) to settle
