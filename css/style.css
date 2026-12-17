@@ -731,7 +731,8 @@ button.ghost:hover { background: var(--border); }
   padding-right: 16px; font-size: 12px; font-weight: 500; text-align: right; color: var(--text-secondary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
   opacity: 0;
-  transition: transform var(--ridge-ms, var(--motion-morph)) var(--ease-in-out), opacity var(--ridge-ms, var(--motion-morph)) var(--ease-in-out),
+  transition: transform var(--ridge-ms, var(--motion-morph)) var(--ease-in-out),
+    opacity var(--ridge-fade-ms, var(--ridge-ms, var(--motion-morph))) var(--ease-in-out) var(--ridge-fade-delay, 0s),
     color var(--motion-fade) var(--ease-out);
 }
 .ridge-name::after { content: ""; position: absolute; right: 2px; top: 7px; width: 9px; height: 2px; border-radius: 1px; background: var(--c); }
