@@ -379,7 +379,7 @@ function lookOf(a, pinned) {
 }
 const nameStyle = (L) => ({
   fontSize: L.col ? tune.rankText + 2 : tune.rankText, fontWeight: L.col ? 700 : 500,
-  color: L.col ? alpha(L.base, Math.min(1, 0.4 + L.k)) : alpha(st.t.muted, tune.rankGrayText * L.k),
+  color: L.col ? alpha(L.base, Math.min(1, 0.4 + L.k)) : alpha(st.t.secondary, tune.rankGrayText * L.k),
   textBorderColor: alpha(st.t.surface, 0.85), textBorderWidth: L.col ? 3 : 2.5,
 });
 
@@ -456,18 +456,18 @@ function seriesOf(ms = MORPH_MS) {
 // each name was (with animation off it forgets, and the next morph fades every name in from nothing)
 function option(ms = MORPH_MS, animate = true) {
   const { MAX, t, view, k0 } = st;
-  const axis = { axisLine: { lineStyle: { color: t.axis } }, axisTick: { show: false }, axisLabel: { color: t.muted } };
+  const axis = { axisLine: { lineStyle: { color: t.axis } }, axisTick: { show: false }, axisLabel: { color: t.secondary, fontSize: 13 } };
   return {
     // (lines appear by drawing in left to right, on the same tier as lines leaving)
     animationDuration: animate ? dur(MORPH_MS) : 0, animationEasing: EASE_IN_OUT.echarts, animationDurationUpdate: animate ? dur(ms) : 0, animationEasingUpdate: (ms === CHASE_MS ? EASE_OUT : EASE_IN_OUT).echarts,
-    textStyle: { fontFamily: "inherit", color: t.secondary },
+    textStyle: { fontFamily: t.font, color: t.secondary }, // (a real family: "inherit" is no canvas font, so every size and weight below was dropped for a plain 10px)
     tooltip: { show: false }, // (the hover draws its own card)
     grid: { top: plotTop(), bottom: PLOT_BOTTOM, left: PLOT_LEFT, right: plotRight(view, MAX) },
     // (by the slice's place in st.rows, so a period's lines morph point by point into another's; its labels are
     // paintTimeline's, so they slide with it)
     xAxis: { type: "value", min: view[0] - k0, max: view[1] - k0, ...axis, axisLabel: { show: false }, splitLine: { show: false } },
     // (the ranks on both sides, the right's without grid lines of its own)
-    yAxis: ["left", "right"].map((position, i) => ({ type: "value", position, inverse: true, min: 1, max: MAX + 0.4, interval: 1, ...axis, splitLine: { show: !i, lineStyle: { color: t.grid, opacity: 0.5 } }, axisLabel: { color: t.muted, formatter: (r) => (Number.isInteger(r) && r <= MAX ? "#" + r : "") } })),
+    yAxis: ["left", "right"].map((position, i) => ({ type: "value", position, inverse: true, min: 1, max: MAX + 0.4, interval: 1, ...axis, splitLine: { show: !i, lineStyle: { color: t.grid, opacity: 0.5 } }, axisLabel: { color: t.secondary, fontSize: 13, fontWeight: 500, formatter: (r) => (Number.isInteger(r) && r <= MAX ? "#" + r : "") } })),
     series: seriesOf(animate ? ms : 0),
   };
 }
