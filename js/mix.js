@@ -79,9 +79,7 @@ const EDGE = 1e-6; // how close to an end of the bar counts as touching it
 // Puts every segment where its x and w say, and shows what fits: a segment tune.sharePx wide (30px) has room for
 // its share, and from tune.hoursPx (48px) for its hours beneath. The segments at either end round the bar's outer
 // corners. (Exported as placeMix, to show what fits after the tunables change.)
-function place() {
-  const bar = $("mix-bar");
-  const W = bar.clientWidth + GAP;
+function place(W = $("mix-bar").clientWidth + GAP) {
   for (const e of entries.values()) {
     const px = Math.max(0, e.w * W - GAP);
     e.seg.style.left = `${e.x * W}px`;
@@ -142,8 +140,16 @@ function glide() {
 let fly = null; // { raf, segs: name -> state on screen, faces: name -> { el, imgs, state, art } }
 const lerp = (a, b, p) => a + (b - a) * p;
 let probe = null;
-// "rgb(…)", "#…" or "color(srgb …)" as [r, g, b] (0–255)
+// "rgb(…)", "#…" or "color(srgb …)" as [r, g, b] (0–255): read straight off the string when it's one of those (a
+// computed color is), through the page's styles only otherwise (each a style recalc, the whole page's, ~10 ms)
 function rgbOf(c) {
+  const hex = /^#([\da-f]{6})$/i.exec(c);
+  if (hex) return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16));
+  const fn = /^(rgba?|color)\((srgb\s+)?([^)]*)\)$/.exec(c);
+  if (fn) {
+    const v = fn[3].match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
+    return fn[1] === "color" ? v.slice(0, 3).map((x) => x * 255) : v.slice(0, 3);
+  }
   if (!probe) {
     probe = document.createElement("i");
     probe.hidden = true;
@@ -156,25 +162,28 @@ function rgbOf(c) {
   return s.startsWith("color(") ? v.slice(0, 3).map((x) => x * 255) : v.slice(0, 3);
 }
 const SEG_KEYS = ["left", "top", "width", "height", "bottom", "borderRadius", "background", "transition", "overflow"];
-// (read with transitions held off, so the colors read are the card's own rather than the start of a transition to them)
-function segCard(e, W) {
+// The segment as itself, with transitions held off (so the colors read next are the card's own rather than the start
+// of a transition to them). Every segment is reset before any is read (segCard), or each read lays the page out again.
+function resetSeg(e) {
   for (const k of SEG_KEYS) e.seg.style[k] = "";
   e.seg.style.transition = "none";
   for (const el of [e.label, e.hoursEl]) {
     el.style.transform = el.style.opacity = "";
     el.style.transition = "none";
   }
-  const R = parseFloat(getComputedStyle($("mix-bar")).getPropertyValue("--mix-radius")) || 10;
+}
+function segCard(e, W, R, H) {
   const r = (on) => (on ? R : 3);
   const L = e.x <= EDGE, Rt = e.x + e.w >= 1 - EDGE;
-  const cs = getComputedStyle(e.seg);
+  // (each label's middle, from its segment's middle: flex centers them whatever the segment's height, so it's read
+  // once here and putSeg never lays the page out mid-flight)
+  e.mid = { pct: mid(e.label), hrs: mid(e.hoursEl) };
   return {
-    l: e.x * W, t: 0, w: Math.max(0, e.w * W - GAP), h: $("mix-bar").offsetHeight, r: [r(L), r(Rt), r(Rt), r(L)],
-    color: rgbOf(cs.backgroundColor), pct: { o: +e.seg.classList.contains("fits-share"), dy: mid(e.label), k: 1 },
-    hrs: { o: +e.seg.classList.contains("fits-hours"), dy: mid(e.hoursEl), k: 1 },
+    l: e.x * W, t: 0, w: Math.max(0, e.w * W - GAP), h: H, r: [r(L), r(Rt), r(Rt), r(L)],
+    color: rgbOf(getComputedStyle(e.seg).backgroundColor), pct: { o: +e.seg.classList.contains("fits-share"), dy: e.mid.pct, k: 1 },
+    hrs: { o: +e.seg.classList.contains("fits-hours"), dy: e.mid.hrs, k: 1 },
   };
 }
-// A label's middle, from its segment's middle (flex centers them, whatever the segment's height)
 const mid = (el) => el.offsetTop + el.offsetHeight / 2 - el.parentElement.clientHeight / 2;
 function putSeg(e, g) {
   const st = e.seg.style;
@@ -182,10 +191,10 @@ function putSeg(e, g) {
     transition: "none", overflow: "visible", left: `${g.l}px`, top: `${g.t}px`, width: `${g.w}px`, height: `${g.h}px`,
     bottom: "auto", borderRadius: g.r.map((v) => `${v}px`).join(" "), background: `rgb(${g.color.map(Math.round).join(",")})`,
   });
-  for (const [el, s] of [[e.label, g.pct], [e.hoursEl, g.hrs]]) {
+  for (const [el, s, m] of [[e.label, g.pct, e.mid.pct], [e.hoursEl, g.hrs, e.mid.hrs]]) {
     el.style.transition = "none";
     el.style.opacity = s.o;
-    el.style.transform = `translateY(${(s.dy - mid(el)).toFixed(2)}px) scale(${s.k.toFixed(4)})`;
+    el.style.transform = `translateY(${(s.dy - m).toFixed(2)}px) scale(${s.k.toFixed(4)})`;
   }
 }
 const mixState = (a, b, p) => ({
@@ -195,24 +204,31 @@ const mixState = (a, b, p) => ({
   hrs: { o: lerp(a.hrs.o, b.hrs.o, p), dy: lerp(a.hrs.dy, b.hrs.dy, p), k: lerp(a.hrs.k, b.hrs.k, p) },
 });
 const faceState = (a, b, p) => ({ l: lerp(a.l, b.l, p), t: lerp(a.t, b.t, p), size: lerp(a.size, b.size, p), r: lerp(a.r, b.r, p), o: lerp(a.o, b.o, p), x: lerp(a.x, b.x, p) });
+// A face keeps one size (f.base, the larger of its two ends) and moves and scales by its transform, on the compositor:
+// sized through its box, it laid the page out and redrew its picture at a new size every frame. Its corners, in its
+// own px, stay put for a round face.
 function putFace(f, g) {
-  Object.assign(f.el.style, { left: `${g.l}px`, top: `${g.t}px`, width: `${g.size}px`, height: `${g.size}px`, borderRadius: `${g.r}px`, opacity: g.o });
+  const k = g.size / f.base, r = `${(g.r / k).toFixed(1)}px`;
+  f.el.style.transform = `translate(${g.l.toFixed(2)}px, ${g.t.toFixed(2)}px) scale(${k.toFixed(4)})`;
+  f.el.style.opacity = g.o;
+  if (r !== f.r) f.el.style.borderRadius = f.r = r;
   if (f.imgs[1]) f.imgs[1].style.opacity = g.x;
 }
 function endFly() {
   if (!fly) return;
   cancelAnimationFrame(fly.raf);
+  // (the bar's width read before anything is written, so the page is laid out once here, not twice)
   const W = $("mix-bar").clientWidth + GAP;
-  for (const e of entries.values()) segCard(e, W);
-  void $("mix-bar").offsetWidth; // (the card's own look in place before its transitions come back)
-  for (const e of entries.values()) for (const el of [e.seg, e.label, e.hoursEl]) el.style.transition = "";
+  for (const e of entries.values()) resetSeg(e);
   for (const f of fly.faces.values()) {
     f.el.remove();
     if (f.art) f.art.style.visibility = "";
   }
   fly.layer.remove();
   fly = null;
-  place();
+  place(W);
+  void $("mix-bar").offsetWidth; // (the card's own look in place before its transitions come back)
+  for (const e of entries.values()) for (const el of [e.seg, e.label, e.hoursEl]) el.style.transition = "";
 }
 export function morphMix(look, toThumb, ms) {
   const shown = [...entries.values()].filter((e) => !e.leaving).sort((a, b) => a.x - b.x);
@@ -221,19 +237,16 @@ export function morphMix(look, toThumb, ms) {
   cancelAnimationFrame(raf);
   raf = 0;
   if (!toThumb && !fly) return true; // (already itself)
+  if (!toThumb && !ms) return endFly(), true; // (itself at once, as a close lands: nothing to read)
   const bar = $("mix-bar");
-  const W = bar.clientWidth + GAP;
   // The card's own form (read with the bar as itself), and where each picture's tile is, in the bar's px
-  const card = new Map(shown.map((e) => [e.name, segCard(e, W)]));
-  if (!fly) {
-    const layer = document.createElement("div");
-    layer.className = "mix-fly";
-    bar.append(layer);
-    fly = { raf: 0, layer, segs: new Map(), faces: new Map(), form: "card" };
-    for (const [name, s] of card) fly.segs.set(name, s);
-  }
+  for (const e of shown) resetSeg(e);
+  const W = bar.clientWidth + GAP, H = bar.offsetHeight;
+  const R = parseFloat(getComputedStyle(bar).getPropertyValue("--mix-radius")) || 10;
+  const card = new Map(shown.map((e) => [e.name, segCard(e, W, R, H)]));
+  // (everything is read before anything is written: a write between two reads lays the page out again for the second)
   const B = bar.getBoundingClientRect(), k = B.width / bar.offsetWidth || 1;
-  const listed = $("mix-list").classList.contains("with-covers");
+  const list = $("mix-list"), listed = list.classList.contains("with-covers"), round = list.classList.contains("portraits");
   const thumbOf = (e) => {
     const b = look.blocks.get(e.name);
     return {
@@ -243,6 +256,20 @@ export function morphMix(look, toThumb, ms) {
     };
   };
   const ends = new Map(shown.map((e) => [e.name, { thumb: thumbOf(e), card: card.get(e.name) }]));
+  // where each picture's tile in the list is (none when the list shows no pictures)
+  const tiles = new Map();
+  if (listed) for (const name of look.faces.keys()) {
+    const art = entries.get(name)?.art;
+    const a = art?.offsetWidth && art.getBoundingClientRect();
+    if (a) tiles.set(name, { art, l: (a.left - B.left) / k, t: (a.top - B.top) / k, size: a.width / k });
+  }
+  if (!fly) {
+    const layer = document.createElement("div");
+    layer.className = "mix-fly";
+    bar.append(layer);
+    fly = { raf: 0, layer, segs: new Map(), faces: new Map(), form: "card" };
+    for (const [name, s] of card) fly.segs.set(name, s);
+  }
   // Pictures: each face of the thumbnail, made once (the thumbnail's own picture, already loaded: no new asks)
   for (const [name, fc] of look.faces) {
     const e = entries.get(name);
@@ -259,18 +286,18 @@ export function morphMix(look, toThumb, ms) {
     });
     el.style.background = fc.bg;
     fly.layer.append(el);
-    const art = listed && e.art.offsetWidth ? e.art : null;
     const from = { l: fc.l, t: fc.t, size: fc.size, r: fc.r, o: 1, x: 0 };
-    fly.faces.set(name, { el, imgs, art, state: toThumb ? null : from, thumb: from });
+    fly.faces.set(name, { el, imgs, art: tiles.get(name)?.art ?? null, state: toThumb ? null : from, thumb: from });
   }
-  for (const f of fly.faces.values()) {
-    if (f.art) {
-      const a = f.art.getBoundingClientRect();
-      const size = a.width / k;
-      f.card = { l: (a.left - B.left) / k, t: (a.top - B.top) / k, size, r: $("mix-list").classList.contains("portraits") ? size / 2 : 4, o: 1, x: 1 };
-      f.art.style.visibility = "hidden";
-    } else f.card = { ...f.thumb, o: 0, x: 0 };
+  for (const [name, f] of fly.faces) {
+    const a = f.art && tiles.get(name);
+    f.card = a ? { l: a.l, t: a.t, size: a.size, r: round ? a.size / 2 : 4, o: 1, x: 1 } : { ...f.thumb, o: 0, x: 0 };
     f.state ??= f.card;
+    if (!f.base) {
+      f.base = Math.max(f.thumb.size, f.card.size) || 1;
+      f.el.style.width = f.el.style.height = `${f.base}px`;
+    }
+    if (f.art) f.art.style.visibility = "hidden";
   }
   const from = new Map(fly.segs);
   const fromFaces = new Map([...fly.faces].map(([n, f]) => [n, f.state]));

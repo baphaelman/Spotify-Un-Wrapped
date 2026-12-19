@@ -1418,7 +1418,8 @@ dialog pre {
 .mix-seg.gone { visibility: hidden; }
 /* The gallery's arrival: the thumbnail's pictures flying to their tiles (mix.js morphMix) */
 .mix-fly { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.mix-fly-face { position: absolute; overflow: hidden; }
+/* (moved and scaled by its transform from the top left, mix.js putFace) */
+.mix-fly-face { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; will-change: transform, opacity; }
 .mix-fly-face img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .mix-seg.outer-l { border-top-left-radius: var(--mix-radius); border-bottom-left-radius: var(--mix-radius); }
 .mix-seg.outer-r { border-top-right-radius: var(--mix-radius); border-bottom-right-radius: var(--mix-radius); }
