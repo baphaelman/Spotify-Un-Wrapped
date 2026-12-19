@@ -165,16 +165,20 @@ try:
         q = sorted(dts)
         frames = (f"frames {len(dts):3}  median {statistics.median(dts):5.1f}  p95 {q[int(len(q) * .95) - 1]:6.1f}  max {q[-1]:6.1f} ms"
                   f"  >50ms {sum(d > 50 for d in dts):2}  blocked {r['long']:6.0f} ms")
+        slow = [f"{t[keep[i]] - start:.0f}:{d:.0f}" for i, d in enumerate(dts) if d > 34]
+        if slow:
+            frames += "  slow (at:ms) " + " ".join(slow)
         if total == 0:
-            print(f"{name:11} {frames}  |  no visible change"); continue
-        big = max(range(len(moves)), key=lambda i: moves[i])
-        at = t[keep[big]] - start
-        print(f"{name:11} {frames}  |  jump {moves[big] / total:4.0%} at {at:5.0f} ms (that frame took {dts[big]:.0f} ms)")
-        if os.environ.get("TRACE"):
-            print("   trace (ms, change):", " ".join(f"{t[keep[i]] - start:.0f}:{moves[i]:.0f}" for i in range(len(moves)) if moves[i]))
-        if name == "drag":
-            after = [i for i in range(len(moves)) if t[keep[i]] > released and moves[i] > max(moves) * 0.02]
-            print(f"{'':11} settled {(t[keep[after[-1]]] - released) if after else 0:5.0f} ms after let-go  ({len(after)} visible frames after it); {sum(m for i, m in enumerate(moves) if t[keep[i]] > released) / total:.0%} of all the movement came after it")
+            print(f"{name:11} {frames}  |  no visible change")
+        else:
+            big = max(range(len(moves)), key=lambda i: moves[i])
+            at = t[keep[big]] - start
+            print(f"{name:11} {frames}  |  jump {moves[big] / total:4.0%} at {at:5.0f} ms (that frame took {dts[big]:.0f} ms)")
+            if os.environ.get("TRACE"):
+                print("   trace (ms, change):", " ".join(f"{t[keep[i]] - start:.0f}:{moves[i]:.0f}" for i in range(len(moves)) if moves[i]))
+            if name == "drag":
+                after = [i for i in range(len(moves)) if t[keep[i]] > released and moves[i] > max(moves) * 0.02]
+                print(f"{'':11} settled {(t[keep[after[-1]]] - released) if after else 0:5.0f} ms after let-go  ({len(after)} visible frames after it); {sum(m for i, m in enumerate(moves) if t[keep[i]] > released) / total:.0%} of all the movement came after it")
         if prof:
             nodes = {n["id"]: n["callFrame"] for n in prof["nodes"]}
             self_ms = {}

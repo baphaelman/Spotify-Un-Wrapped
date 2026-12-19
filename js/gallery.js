@@ -300,7 +300,10 @@ function fitRoom() {
   // (a pixel spare: a bar ending mid-pixel rounds the page a pixel taller in WebKit)
   const open = Math.floor(innerHeight - barBottom() - 8 - headH) - 1;
   gallery.style.setProperty("--gal-open-h", `${open}px`);
-  room = open - parseFloat(getComputedStyle($("mix-card")).marginBottom);
+  // (a card's margin, read off one a flight hasn't pinned: a pinned card's is 0, and the mix's read mid-flight gave
+  // every card 16px more, so they all re-fit and redrew their charts during the mix's own flight)
+  const plain = ["mix-card", "ranking-card", "sunburst-card"].map($).find((c) => !c.style.margin);
+  room = open - parseFloat(getComputedStyle(plain).marginBottom);
   for (const id of Object.keys(FIT)) fitCard($(id));
   // (a resize while a card is open keeps it where it was, under the bar)
   if (current && !flight && gallery.classList.contains("open")) scrollToOpen();
