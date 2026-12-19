@@ -282,5 +282,12 @@ the same scroll.
   (rankrace.js `clipSeries`).
 - **ECharts' line series doesn't animate its circles' size:** a morph that changes `symbolSize` snaps it. Rank race's
   arrival scales the circles' drawn paths itself, so they grow in on an open and shrink away on a close.
+- **Read, then write, once per flight.** A style write followed by a layout read (`offsetTop`, `getBoundingClientRect`,
+  `getComputedStyle`) recalculates the whole page's styles, ~10 ms here (about 2,600 elements). The mix's arrival
+  did it per segment at the click and per label every frame (mix.js `resetSeg`, `segCard`: reset all, then read
+  all; labels' middles read once). Per frame, write only. Pictures fly at one size by `transform` (`putFace`),
+  never by `left`/`width`, which lays out and redraws the picture each frame.
+- **A pinned card's margin is 0.** gallery.js `fitRoom` reads the cards' margin off one not pinned; read off the
+  flying mix, it re-fitted every graph mid-flight (a 150–230 ms frame).
 - **Pictures cost Spotify calls.** Each `test.html` load fetches uncached pictures; use `OFFLINE=1` unless pictures
   are what you're checking.

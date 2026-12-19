@@ -5,7 +5,8 @@
 # Scenarios: slice (15 → 180 days per slice over All time, the first time after load), slice-back (180 → 7),
 #   smooth (smoothing Off → Max), drag (drags a 2-year window across the bar), preset (All time → the newest year)
 # Per scenario it prints:
-#   frames   median / p95 / max frame time and the frames over 50 ms; "blocked" is the long tasks' total
+#   frames   median / p95 / max frame time and the frames over 50 ms; "blocked" is the long tasks' total; "slow" lists
+#            each frame over 34 ms as <ms after the action>:<its time>
 #   jump     the biggest one-frame change as a share of the whole change, and when it came (ms after the action).
 #            Over ~30% with a frame time near the median is a cut; check that moment with shot.py CLICK_JS/CLICK_TIMES.
 #   --open <card id>  opens that graph from the gallery first; --size w,h  the window (default 1280,1400)
