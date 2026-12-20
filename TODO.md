@@ -6,11 +6,21 @@
 - [ ] **Community charts need 10 people, not 5.** Raise `min_crowd` and the literal `>= 5` for listeners in `supabase/schema.sql` (the page text reads `minCrowd`, so it follows). Ask first whether the per-artist `having count(*) >= min_crowd` floor should also become 10 or stay a separate privacy floor. A schema change needs a deploy (`docs/backend.md`).
 - [ ] **Shows view (later).** Podcasts by show and episode, audiobooks by title, from the extended export's `episode_show_name`, `episode_name`, `audiobook_title`, `audiobook_chapter_title` and the account export's `StreamingHistory_podcast_*.json`. Today the page only says how many podcast and audiobook hours were left out. It's a new view, so propose a plan first.
 
+- [ ] **Skips and picks: separate how a play started from how it ended.** An outside review (Dec 2026) noted the bar stacks
+  "picked", "played through" and "skipped" as if exclusive, though picked/next is how a play began and skipped/played
+  through is how it ended, and the segment widths don't match the percentages shown. Redesign pending the owner's go-ahead.
+- [ ] **Inside your top: a round chart.** Its wedges reach a rectangular edge, so equal shares look unequal by direction.
+  A circle fixes it but changes the look; pending the owner's go-ahead.
+
 ## Known bugs
 
 - [ ] A history shorter than "Days per slice" leaves Top … View and Hours per week blank with no note (`agg.rolling` gives no points).
 - [ ] 3M/6M stepping drifts a few days when a window ends on the 29th–31st (adding months spills over, `js/period.js`).
 
 ## Decided, don't re-propose
+
+- **A data table per graph** (asked for by the Dec 2026 outside review for five graphs): skipped.
+- **Shorter or simpler transitions** (same review): rejected; smooth motion is the point, and reduced motion is already honored.
+- The Dec 2026 outside review came from a weak model: its observations were often right but its diagnoses sometimes wrong. Verify before acting on its kind.
 
 - **Deezer picture fallback:** built, then dropped. Its terms forbid stored copies, unapproved apps and association with another company's trademark.
