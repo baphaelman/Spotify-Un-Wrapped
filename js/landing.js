@@ -124,6 +124,7 @@ function pick(i, ms = CHASE_MS, byHand = true) {
   const [from, , h, artist, ah] = rows[i];
   const name = NAME[kind](from);
   $("tm-when").textContent = name;
+  $("landing").classList.add("ready"); // (shows what css/style.css hid until the date was in)
   const strip = $("tm-strip");
   strip.setAttribute("aria-valuemax", rows.length - 1);
   strip.setAttribute("aria-valuenow", i);

@@ -217,8 +217,9 @@ button.ghost:hover { background: var(--border); }
 #sample-start p { order: -1; margin: 0; font-weight: 500; }
 #sample-start a { font-size: 13px; color: var(--text-secondary); }
 
-/* Keep the unfinished date and empty chart out of the opening animation. */
-.landing:has(#tm-when:empty) > * { visibility: hidden; animation: none; }
+/* Keep the unfinished date and empty chart out of the opening animation (landing.js adds .ready with the date).
+   Not :has(#tm-when:empty): an :empty inside :has() made every DOM insertion anywhere restyle the whole page. */
+.landing:not(.ready) > * { visibility: hidden; animation: none; }
 
 /* Landing: the Time Machine (landing.js) over its strings (strings.js), then "Now see yours": the steps and the
    drop zone */
