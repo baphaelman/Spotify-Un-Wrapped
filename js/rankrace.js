@@ -12,10 +12,11 @@
 // artist) dive away and fade before they're dropped.
 // Lit looks follow the page: hover (anywhere) and pins.
 // A slice is also known by its key, counted from year 0, the same in any period. A pan (state.js) to a period of the
-// same slice size slides the chart there rather than redrawing it (see slideStart).
+// same slice size slides the chart there rather than redrawing it (see slideStart), and so does a drag of the period
+// window (see dragStart).
 import * as agg from "./aggregate.js";
 import { FADE_MS, CHASE_MS, MORPH_MS, EASE_IN_OUT, EASE_OUT, dur, litLook, isLitLook, isPinLook, setOptionFaded, easeOut, easeInOut } from "./motion.js";
-import { $, state, putOff, rangePlays, shownName, pan, onPan, periodDrag } from "./state.js";
+import { $, state, putOff, rangePlays, shownName, pan, onPan, periodDrag, onDrag, extent } from "./state.js";
 import { tune, setTune } from "./tune.js";
 import { focusArtist, morphShapes, part } from "./charts.js";
 import { tokens, alpha } from "./colors.js";
@@ -242,14 +243,18 @@ function rankPlan(t) {
   const hidden = new Set(state.hidden);
   const other = otherInput.checked;
   const keyed = (state.mixArgs?.[0] ?? []).filter((a) => state.colorSlots.has(a) && !hidden.has(a));
-  const inKey = new Set(keyed);
   const MAX = other ? tune.rankMax : Math.max(1, keyed.length);
-  const { rows, labels, k0 } = ranksOf(plays, span, months, other ? (p) => (hidden.has(p.artist) ? null : p.artist) : (p) => (inKey.has(p.artist) ? p.artist : null));
+  const { rows, labels, k0 } = ranksOf(plays, span, months, whoOf(keyed));
   const colors = new Map();
   for (const [name, slot] of state.colorSlots) if (state.chartNames?.includes(name)) colors.set(name, t.series[slot]);
   const names = new Set();
   for (const m of rows) for (const [a, e] of m) if (e.r <= MAX && !hidden.has(a)) names.add(a);
   return { span, other, keyed, rows, labels, k0, MAX, names, colors };
+}
+// Who a play counts for: its artist (none for a hidden one), or with Everyone else off, only the key's shown artists
+function whoOf(keyed = (state.mixArgs?.[0] ?? []).filter((a) => state.colorSlots.has(a) && !state.hidden.includes(a))) {
+  const hidden = new Set(state.hidden), inKey = new Set(keyed);
+  return otherInput.checked ? (p) => (hidden.has(p.artist) ? null : p.artist) : (p) => (inKey.has(p.artist) ? p.artist : null);
 }
 // The chart's lines as it draws them at rest, for the gallery's thumbnail: { MAX, n: slices, lines: [{ a, col, ys }] }
 // (col: the artist's color, or none for the grays; ys: its rank in each slice, past MAX + 0.4 below the floor)
@@ -897,6 +902,7 @@ function transformSeries(s, dx, rect) {
 }
 
 function slideStart(rows, labels, k0) {
+  if (dragged) (cancelAnimationFrame(dragged.raf), (dragged = null)); // (a pan takes over a drag's landing, from where it is)
   const k1 = k0 + rows.length - 1, end = st.k0 + st.rows.length - 1;
   const lo = Math.min(k0, st.k0), hi = Math.max(k1, end);
   const all = [], allLabels = [];
@@ -906,7 +912,21 @@ function slideStart(rows, labels, k0) {
   }
   const hidden = new Set(state.hidden), names = new Set(st.names);
   for (const m of rows) for (const [a, e] of m) if (e.r <= st.MAX && !hidden.has(a)) names.add(a);
-  // The hover goes (a new period unpins the column too)
+  const pointed = quietHover();
+  slid = { pan, from: [...st.view], laid: [...st.view], to: [k0, k1], rows, labels, k0 };
+  st = { ...st, rows: all, labels: allLabels, k0: lo, names: [...names], leaving: new Set(), col: null, slide: true,
+    segs: [...st.segs.filter(([a, b]) => b < k0 || a > k1), [k0, k1]] };
+  if (pointed) hover(null); // (here it only takes note: the slide's end draws it)
+  c.setOption(option(MORPH_MS, false), { replaceMerge: ["series"] });
+  clipSeries(gridRect());
+  if (tl) c.getZr().remove(tl.root);
+  tl = { key: null, ...timelineEls(gridRect()) };
+  placeTimeline();
+  c.getZr().add(tl.root);
+}
+
+// The hover goes as a slide starts (a new period unpins the column too); whether the pointer was on the chart
+function quietHover() {
   cancelAnimationFrame(anim);
   gliding = false;
   shown = 0;
@@ -918,16 +938,7 @@ function slideStart(rows, labels, k0) {
   frame.querySelector(".rank-tip").classList.remove("on", "held");
   frame.querySelector(".rank-cursor").classList.remove("on", "pinned");
   clearTimeout(dropTimer);
-  slid = { pan, from: [...st.view], laid: [...st.view], to: [k0, k1], rows, labels, k0 };
-  st = { ...st, rows: all, labels: allLabels, k0: lo, names: [...names], leaving: new Set(), col: null, slide: true,
-    segs: [...st.segs.filter(([a, b]) => b < k0 || a > k1), [k0, k1]] };
-  if (pointed) hover(null); // (here it only takes note: the slide's end draws it)
-  c.setOption(option(MORPH_MS, false), { replaceMerge: ["series"] });
-  clipSeries(gridRect());
-  if (tl) c.getZr().remove(tl.root);
-  tl = { key: null, ...timelineEls(gridRect()) };
-  placeTimeline();
-  c.getZr().add(tl.root);
+  return pointed;
 }
 
 // Sliding, each line's group is clipped a circle's width past the plot's ends (none to clear it). ECharts' own clip
@@ -977,6 +988,116 @@ function slideEnd(paint) {
   c.setOption(option(MORPH_MS, false), { replaceMerge: ["series"] });
   paintTimeline(false, true);
   if (paint) paintRankRace();
+}
+
+// ---------- sliding with a drag ----------
+// While the period window is dragged the chart slides with it, as on a pan: drawn over the window and a length either
+// side, the slices on screen as they are and the rest ranked over what's drawn (each over the months around it, as at
+// rest), with every line that reaches the positions anywhere there, in the colors already drawn, named once per
+// period's length (the period it started on, and as long again either side); each frame its axis is the window's, a
+// slice's point where the window has covered that share of its block, what was drawn easing into it (RANK_CHASE). Hover
+// is off meanwhile. A window that leaves what's drawn draws more around it (what's drawn stays as it is). Letting go,
+// the axis lands on the period's slices (CHASE_MS, easing out); then it's drawn as usual (paintRankRace), the lines that
+// left diving away, names moving to their new best points, colors changing.
+const RANK_CHASE = 120; // ms to cover most of the way
+// { known: key -> its ranks, as drawn, span, who, n: the period's slices, start: its first key, band: the keys drawn,
+// range: the window last read, target: its view, off: what's drawn less it, easing away, raf, last, land: the landing }
+let dragged = null;
+onDrag((on) => (on ? dragStart() : dragLand()));
+// (a day's place in slices: its slice's key plus how far into its block it is)
+const sliceAt = (day, span) => {
+  const d = agg.dayToDate(day), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return (d.getFullYear() * 12 + d.getMonth() + (d.getDate() - 1) / days) / span;
+};
+const firstDay = (k, span) => agg.dayIndex(new Date(Math.floor((k * span) / 12), (k * span) % 12, 1).getTime());
+function dragStart() {
+  if (dragged?.land) {
+    // (pressed again as it lands: it slides on from where it is)
+    cancelAnimationFrame(dragged.raf);
+    Object.assign(dragged, { land: null, range: null, off: null, last: performance.now() });
+    dragged.raf = requestAnimationFrame(dragTick);
+    return;
+  }
+  if (dragged || slid || !st || !c || c.isDisposed() || st.slide || st.rows.length < 2 || putOff($("rank-card"), () => paintRankRace())) return;
+  const pointed = quietHover();
+  st = { ...st, slide: true };
+  if (pointed) hover(null); // (here it only takes note: the landing draws it)
+  dragged = { known: new Map(st.rows.map((m, i) => [st.k0 + i, m])), span: st.span, who: whoOf(), n: st.rows.length, start: st.k0, band: null, range: null, off: null, raf: 0, last: performance.now(), land: null };
+  slid = { pan: null, laid: [...st.view] };
+  dragged.raf = requestAnimationFrame(dragTick);
+}
+function dragTick(now) {
+  const d = dragged;
+  if (!d || !st || !c || c.isDisposed()) return;
+  d.raf = 0;
+  if (d.range !== state.range) {
+    d.range = state.range;
+    d.target = [sliceAt(d.range.lo, d.span), sliceAt(d.range.hi + 1, d.span) - 1];
+    d.off ??= [st.view[0] - d.target[0], st.view[1] - d.target[1]];
+    if (!d.band || d.target[0] < d.band[0] || d.target[1] > d.band[1]) drawBand(d);
+  }
+  const k = dur(1) ? 1 - Math.exp(-Math.max(0, now - d.last) / RANK_CHASE) : 1;
+  d.last = now;
+  d.off = d.off.map((o) => (Math.abs(o * (1 - k)) < 1e-3 ? 0 : o * (1 - k)));
+  viewTo([d.target[0] + d.off[0], d.target[1] + d.off[1]]);
+  d.raf = requestAnimationFrame(dragTick); // (the window is read each frame until it's let go)
+}
+function viewTo(view) {
+  if (view[0] === st.view[0] && view[1] === st.view[1]) return;
+  st.view = view;
+  moveSeries();
+  placeTimeline();
+}
+// The window and a length either side, ranked over their plays (slices already drawn keep their ranks), every line
+// that reaches the positions in any of them
+function drawBand(d) {
+  const [a, b] = d.target, len = Math.max(1, Math.ceil(b - a)), e = extent();
+  d.band = [Math.floor(a) - len, Math.ceil(b) + len];
+  const lo = Math.max(e.lo, firstDay(d.band[0], d.span)), hi = Math.min(e.hi, firstDay(d.band[1] + 1, d.span) - 1);
+  const band = ranksOf(agg.filterRange(state.plays, lo, hi), d.span, months, d.who);
+  band.rows.forEach((m, i) => d.known.has(band.k0 + i) || d.known.set(band.k0 + i, m));
+  const keys = [...d.known.keys()], k0 = Math.min(...keys), k1 = Math.max(...keys);
+  const rows = [], labels = [];
+  for (let k = k0; k <= k1; k++) {
+    rows.push(d.known.get(k) ?? new Map());
+    labels.push(labelOf(k, d.span));
+  }
+  const hidden = new Set(state.hidden), names = new Set(st.names);
+  for (const m of rows) for (const [n, r] of m) if (r.r <= st.MAX && !hidden.has(n)) names.add(n);
+  const segs = [];
+  for (let s = d.start - Math.ceil((d.start - k0) / d.n) * d.n; s <= k1; s += d.n) segs.push([Math.max(k0, s), Math.min(k1, s + d.n - 1)]);
+  transformSeries(1, 0, gridRect());
+  st = { ...st, rows, labels, k0, names: [...names], leaving: new Set(), col: null, slide: true, segs };
+  c.setOption(option(MORPH_MS, false), { replaceMerge: ["series"] });
+  slid.laid = [...st.view];
+  clipSeries(gridRect());
+  if (tl) c.getZr().remove(tl.root);
+  tl = { key: null, ...timelineEls(gridRect()) };
+  placeTimeline();
+  c.getZr().add(tl.root);
+}
+// Let go (once the page has the last range's artists): the axis lands on the period's slices, then it's drawn as
+// usual. A period of another slice size, or too short to draw, is drawn at once.
+function dragLand() {
+  const d = dragged;
+  if (!d || d.land) return;
+  cancelAnimationFrame(d.raf);
+  if (!st || !c || c.isDisposed()) return void ((dragged = slid = null), paintRankRace());
+  const plan = rankPlan(st.t), k1 = plan.k0 + plan.rows.length - 1;
+  const same = plan.span === d.span && plan.rows.length > 1;
+  // (the period's slices as drawn, so the landing changes nothing but where they are)
+  const rows = same ? plan.rows.map((m, i) => d.known.get(plan.k0 + i) ?? m) : plan.rows;
+  Object.assign(slid, { rows, labels: plan.labels, k0: plan.k0 });
+  const ms = same ? dur(CHASE_MS) : 0, from = [...st.view], to = [plan.k0, k1], t0 = performance.now();
+  d.land = (now) => {
+    const u = ms ? easeOut(Math.max(0, Math.min(1, (now - t0) / ms))) : 1;
+    viewTo([from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u]);
+    if (u < 1) return void (d.raf = requestAnimationFrame(d.land));
+    dragged = null;
+    slideEnd(true);
+  };
+  if (!ms) return d.land(t0);
+  d.raf = requestAnimationFrame(d.land);
 }
 
 // Draws the hover at `at` and `shown`
