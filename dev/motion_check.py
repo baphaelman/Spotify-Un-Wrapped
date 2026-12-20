@@ -2,7 +2,7 @@
 # jump in the charts' pixels (a cut in an animation). Loads test.html once, then runs each scenario in turn.
 #   python3 dev/motion_check.py <port> [scenario ...]        (default: every scenario below)
 #   python3 dev/motion_check.py <port> custom --setup "<js>" --action "<js>" [--seconds 3] [--charts chart-rolling,...]
-# Scenarios: slice (15 → 180 days per slice over All time, the first time after load), slice-back (180 → 7),
+# Scenarios: hand (drag, as a hand makes it: see HAND; prints frames while dragged and each graph's redraws), slice (15 → 180 days per slice over All time, the first time after load), slice-back (180 → 7),
 #   smooth (smoothing Off → Max), drag (drags a 2-year window across the bar), preset (All time → the newest year)
 # Per scenario it prints:
 #   frames   median / p95 / max frame time and the frames over 50 ms; "blocked" is the long tasks' total; "slow" lists
@@ -64,6 +64,42 @@ window.__rec = (ids, dom) => {
 };
 """
 
+HAND = """
+(() => {
+  const track = document.getElementById('brush-track'), win = document.getElementById('brush-win');
+  track.setPointerCapture = track.releasePointerCapture = () => {};
+  const b = win.getBoundingClientRect(), tr = track.getBoundingClientRect();
+  const x0 = b.x + b.width / 2, y = b.y + b.height / 2, dx = tr.right - b.right - 4;
+  const ev = (el, type, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y,
+    pointerId: 1, button: 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, pointerType: 'mouse' }));
+  const h = window.__hand = { moves: 0, t0: performance.now(), released: 0 };
+  ev(win, 'pointerdown', x0);
+  const step = () => {
+    const a = Math.min(1, (performance.now() - h.t0) / 1500);
+    ev(track, 'pointermove', x0 + dx * a);
+    h.moves++;
+    if (a < 1) return requestAnimationFrame(step);
+    ev(track, 'pointerup', x0 + dx);
+    h.released = performance.now();
+  };
+  requestAnimationFrame(step);
+})()
+"""
+# Counts each graph's redraws (its ECharts setOption calls), by the tile or card it's in: how often each kept up
+# while the period moved
+PAINTS = """
+(() => {
+  const P = window.__paints = {};
+  const where = (el) => el.closest('.thumb')?.id || el.closest('.card')?.id || el.id;
+  for (const el of document.querySelectorAll('[_echarts_instance_]')) {
+    const c = echarts.getInstanceByDom(el), k = where(el);
+    if (!c || c.__counted) continue;
+    c.__counted = true;
+    const set = c.setOption;
+    c.setOption = function (...a) { (P[k] ??= []).push(performance.now()); return set.apply(this, a); };
+  }
+})()
+"""
 SET_SLICE = "(v) => { const s = document.getElementById('window'); s.value = v; s.dispatchEvent(new Event('input')); }"
 SET_SELECT = "(id, v) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change')); }"
 NEWEST = "[...document.getElementById('year-filter').options].at(-1).value"
@@ -72,6 +108,10 @@ SCENARIOS = {
     "slice-back": dict(setup=f"({SET_SELECT})('year-filter', 'all'); ({SET_SLICE})(6)", action=f"({SET_SLICE})(0)", seconds=4),
     "smooth": dict(setup=f"({SET_SELECT})('year-filter', 'all'); ({SET_SELECT})('smoothify', '0')", action=f"({SET_SELECT})('smoothify', '4')", seconds=4),
     "drag": dict(setup=f"({SET_SELECT})('year-filter', [...document.getElementById('year-filter').options][1].value);"
+                       "document.querySelector('#period-resize [data-len=\"2y\"]').click()", action=None, seconds=3),
+    # (hand: the same drag as a hand makes it: pointer events in the page, one a frame, placed by the clock over 1.5 s,
+    # so a busy page skips moves rather than stretching the drag, as a real mouse's are coalesced)
+    "hand": dict(setup=f"({SET_SELECT})('year-filter', [...document.getElementById('year-filter').options][1].value);"
                        "document.querySelector('#period-resize [data-len=\"2y\"]').click()", action=None, seconds=3),
     "preset": dict(setup=f"({SET_SELECT})('year-filter', 'all')", action=f"({SET_SELECT})('year-filter', {NEWEST})", seconds=4),
 }
@@ -155,7 +195,13 @@ try:
             trace.clear(); trace_done[0] = False
             call("Tracing.start", categories="devtools.timeline,disabled-by-default-devtools.timeline" + (",disabled-by-default-devtools.timeline.invalidationTracking,disabled-by-default-devtools.timeline.stack" if os.environ.get("STYLE") else ""), transferMode="ReportEvents")
         start = js("performance.now()")
-        if name == "drag":
+        if name == "hand":
+            js(PAINTS)
+            js(HAND)
+            while not js("window.__hand.released"):
+                time.sleep(0.1)
+            released = js("window.__hand.released")
+        elif name == "drag":
             b = js("JSON.stringify(document.getElementById('brush-win').getBoundingClientRect())")
             b = json.loads(b)
             x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
@@ -179,6 +225,8 @@ try:
                     trace.extend(m["params"]["value"])
                 elif m.get("method") == "Tracing.tracingComplete":
                     trace_done[0] = True
+            if os.environ.get("TRACE_OUT"):  # (the trace itself, to open in DevTools' Performance panel)
+                Path(os.environ["TRACE_OUT"]).write_text(json.dumps({"traceEvents": trace, "start": start, "released": released if name in ("drag", "hand") else None}))
             # the renderer's main thread: each kind of work's time (its own, nested work taken out)
             main = [e for e in trace if e.get("name") == "thread_name" and e["args"].get("name") == "CrRendererMain"]
             tid = main[0]["tid"] if main else None
@@ -236,10 +284,27 @@ try:
             print(f"{name:11} {frames}  |  jump {moves[big] / total:4.0%} at {at:5.0f} ms (that frame took {dts[big]:.0f} ms)")
             if os.environ.get("TRACE"):
                 print("   trace (ms, change):", " ".join(f"{t[keep[i]] - start:.0f}:{moves[i]:.0f}" for i in range(len(moves)) if moves[i]))
-            if name == "drag":
+            if name in ("drag", "hand"):
                 after = [i for i in range(len(moves)) if t[keep[i]] > released and moves[i] > max(moves) * 0.02]
-                print(f"{'':11} the drag's 40 moves took {released - start:.0f} ms (1500 if nothing waits on the page)")
+                if name == "drag": print(f"{'':11} the drag's 40 moves took {released - start:.0f} ms (1500 if nothing waits on the page)")
                 print(f"{'':11} settled {(t[keep[after[-1]]] - released) if after else 0:5.0f} ms after let-go  ({len(after)} visible frames after it); {sum(m for i, m in enumerate(moves) if t[keep[i]] > released) / total:.0%} of all the movement came after it")
+        if os.environ.get("AFTER"):  # js to run once the scenario's over, its value printed
+            print(f"{'':11} AFTER: {js(os.environ['AFTER'])}")
+        if name == "hand":
+            h = js("({ ...window.__hand, paints: window.__paints, now: performance.now() })")
+            t0, t1 = h["t0"], h["released"]
+            during = [i for i in range(1, len(t)) if t0 <= t[i] <= t1]
+            dd = sorted(t[i] - t[i - 1] for i in during)
+            if dd:
+                print(f"{'':11} while dragged: {len(dd)} frames in {t1 - t0:.0f} ms ({len(dd) / (t1 - t0) * 1000:.0f}/s), median {statistics.median(dd):.1f}  p95 {dd[int(len(dd) * .95) - 1]:.1f}  max {dd[-1]:.0f} ms; {h['moves']} moves")
+            rows = []
+            for k, ts in sorted(h["paints"].items()):
+                inn = sorted(x for x in ts if t0 <= x <= t1)
+                after = [x for x in ts if x > t1]
+                gaps = [b - a for a, b in zip([t0] + inn, inn + [t1])]
+                rows.append((k, len(inn), max(gaps), (max(after) - t1) if after else 0))
+            print(f"{'':11} redraws while dragged / longest wait / last one after let-go (ms):")
+            print(f"{'':13}" + "  ".join(f"{k.replace('thumb-', '').replace('-card', '').replace('chart-', '')} {n}/{g:.0f}/{a:.0f}" for k, n, g, a in rows if n or a))
         if prof:
             nodes = {n["id"]: n["callFrame"] for n in prof["nodes"]}
             self_ms = {}
@@ -271,6 +336,18 @@ try:
                     if f["functionName"] in want:
                         kk = (f["functionName"], first or "?")
                         by[kk] = by.get(kk, 0) + dt / 1000
+                # FOCUS="<function> <file>:<line>": where the time under that function goes, by function (its own time)
+                if os.environ.get("FOCUS"):
+                    under, total = {}, 0
+                    for sid, dt in zip(prof["samples"], prof["timeDeltas"]):
+                        i, hit = sid, False
+                        while i is not None and not hit:
+                            hit = name(nodes[i]).startswith(os.environ["FOCUS"]); i = parent.get(i)
+                        if hit:
+                            k = name(nodes[sid]); under[k] = under.get(k, 0) + dt / 1000; total += dt / 1000
+                    print(f"    under {os.environ['FOCUS']}: {total:.0f} ms")
+                    for k, ms in sorted(under.items(), key=lambda x: -x[1])[:15]:
+                        print(f"      {ms:7.0f} ms  {k}")
                 for (fn, c), ms in sorted(by.items(), key=lambda x: -x[1])[:15]:
                     print(f"      {ms:7.0f} ms  {fn} <- {c}")
                 print("    total (own code):")

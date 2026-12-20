@@ -59,7 +59,9 @@ def start(args, port, timeout=30):
     """Starts Brave with `args` (beyond the profile and the DevTools port) and returns (proc, page): page is the
     DevTools target of its first tab. Raises SystemExit if no tab shows within `timeout` seconds."""
     free_profile()
-    proc = subprocess.Popen([B, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--remote-debugging-port={port}",
+    # (GPU=1: draws on the GPU as a real window does, canvases included; software drawing makes canvases far slower)
+    gpu = ["--use-angle=metal", "--enable-gpu-rasterization"] if os.environ.get("GPU") else ["--disable-gpu"]
+    proc = subprocess.Popen([B, "--headless=new", *gpu, "--hide-scrollbars", f"--remote-debugging-port={port}",
                              "--remote-allow-origins=*", f"--user-data-dir={PROFILE}", *args], stderr=subprocess.DEVNULL)
     # (a kill of the script itself takes its Brave along: Python's finally doesn't run on SIGTERM otherwise)
     def bye(sig, _):
