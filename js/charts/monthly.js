@@ -63,7 +63,9 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
   monthlyState.set(el, st);
   // Bars morph until then; a hover's setOption before it would restart their easing (see focusMonthly)
   st.busyUntil = fresh ? 0 : performance.now() + ms;
-  const bar = { type: "bar", stack: "month", barCategoryGap: `${tune.barGap}%` };
+  // (each value [hours, key]: ECharts stacks the first value it's given, so the hours come first; cut at the plot's
+  // edges, as a slide carries bars past them)
+  const bar = { type: "bar", stack: "month", barCategoryGap: `${tune.barGap}%`, encode: { x: 1, y: 0 }, clip: true };
   // The series as set, from their looks (monthlySeries)
   st.dress = (looks) => [
     { ...looks[0], name: "Everyone else", ...bar, silent: true },
@@ -120,7 +122,8 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
         max: st.top,
         ...baseAxis(t),
         axisLine: { show: false },
-        axisLabel: { color: t.muted, formatter: (v) => `${v} h` },
+        // (a slide's top is between round numbers: its label goes until it lands)
+        axisLabel: { color: t.muted, formatter: (v) => `${v} h`, showMaxLabel: st.top == null },
       },
       series: st.dress(looks),
     },
@@ -133,7 +136,8 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
   // name, so a bar whose name changed would fade out where it stood instead of morphing with the others)
   const artistOf = (p) => (p.seriesId === "top" ? barView(st, rows[p.dataIndex]).top[0]?.name : p.seriesName);
   settleMonthly(el, st, looks);
-  paintUnderlines(el, st);
+  clipBars(el);
+  paintUnderlines(el, st, !ms); // (drawn at once: a slide's start, its lines where they are)
   // The pointer picks the artist whose slice it's over; anywhere else in a column, it picks the column's top
   // artist, so hovering or clicking the column is hovering or clicking them. A top artist outside the chart can
   // be picked too: clicking pins them into it, but only the chart's artists light up on hover (shared with the
@@ -224,6 +228,55 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
   c.on("mouseout", () => (slice = null));
 }
 
+// What the chart draws now, for a slide to start from: its rows, artists (names, slots), bar size, everyone else,
+// captions, the keys its axis shows (view) and its hours axis' top
+export function monthlyDrawn(el) {
+  const st = monthlyState.get(el), c = instances.get(el);
+  const top = c && !c.isDisposed() && c.getModel()?.getComponent("yAxis")?.axis?.scale.getExtent()[1];
+  if (!st || !(top > 0)) return null;
+  return { rows: st.rows, names: st.names, slots: st.slots, span: st.span, other: st.other, caption: st.underline, view: [...st.view], top };
+}
+// One frame of a slide: the axis shows `view` (keys, fractional) and the hours axis tops at `top`, the bars, their
+// lines, washes and captions placed for it at once (a slide's frames keep their own clock, as rank race's do). The rows
+// drawn must reach past the view (renderMonthly with ms 0 draws them where they are).
+export function slideMonthly(el, view, top) {
+  const st = monthlyState.get(el), c = instances.get(el);
+  if (!st || !c || c.isDisposed() || (sameView(st.view, view) && st.top === top)) return;
+  st.view = view;
+  st.top = top;
+  c.setOption({ animationDurationUpdate: 0, xAxis: { min: view[0], max: view[1] }, yAxis: { max: top } }, { lazyUpdate: false });
+  clipBars(el);
+  paintUnderlines(el, st, true);
+}
+// The bars are cut at the plot's sides, as they slide past them. ECharts' own clip (clip: true) lets bars on a value
+// axis stand a bar's width past the plot, and takes off any clip given to a series between draws, so each series'
+// group keeps one of the plot's width (and any height) for good.
+function clipBars(el) {
+  const c = instances.get(el), r = c?.getModel()?.getComponent("grid")?.coordinateSystem?.getRect();
+  if (!r) return;
+  for (const m of c.getModel().getSeries()) {
+    const g = c.getViewOfSeriesModel(m)?.group;
+    if (!g) continue;
+    if (!g._keepClip) {
+      g._keepClip = new echarts.graphic.Rect({ shape: { x: 0, y: -1e4, width: 0, height: 3e4 } });
+      g.setClipPath(g._keepClip);
+      g.removeClipPath = () => {};
+    }
+    if (g._keepClip.shape.x !== r.x || g._keepClip.shape.width !== r.width) g._keepClip.setShape({ x: r.x, width: r.width });
+  }
+  c.getZr().refreshImmediately();
+}
+// The hours axis' top for the bars the view shows any of, as ECharts would pick it at rest (five steps of a round
+// number): what a slide eases toward. other: false, a bar is only the chart's artists.
+export function hoursTop(rows, other, view) {
+  let max = 0;
+  for (const r of rows)
+    if (r.k + 0.5 > view[0] && r.k - 0.5 < view[1]) max = Math.max(max, other ? r.hours : r.by.reduce((s, h) => s + h, 0));
+  if (!(max > 0)) return 1;
+  const step = echarts.number.nice(max / 5, true);
+  return Math.ceil(max / step) * step;
+}
+
 // Lay a copy of the chart's current frame over it and fade it out (MORPH_MS), so whatever is drawn next crossfades
 // in. A copy still fading from an earlier call is folded into the new one, at the opacity it has reached.
 function fadeOutFrame(el, background) {
@@ -287,7 +340,7 @@ function monthlySeries(st) {
   // A zero-height bar still strokes its outline, so an emptied bar keeps it only while it shrinks (settleMonthly
   // takes it off after). Each bar at its key, and named by it, so ECharts carries a bar to its key's new place
   const items = (id, values) =>
-    values.map((v, i) => ({ name: String(rows[i].k), value: [rows[i].k, v], ...(v > 0 || st.last?.get(id)?.get(rows[i].k) > 0 ? {} : { itemStyle: { borderWidth: 0 } }) }));
+    values.map((v, i) => ({ name: String(rows[i].k), value: [v, rows[i].k], ...(v > 0 || st.last?.get(id)?.get(rows[i].k) > 0 ? {} : { itemStyle: { borderWidth: 0 } }) }));
   const tops = rows.map((r) => barView(st, r).top[0]);
   const shown = names.map((n, k) =>
     rows.map((r, i) => n !== tops[i]?.name && r.by[k] > 0 && (!st.other || lit.has(n) || r.by[k] >= FOLD * r.hours))
@@ -316,7 +369,7 @@ function monthlySeries(st) {
   const uncharted = rows.map((r, i) => (tops[i] && !names.includes(tops[i].name) ? tops[i].hours : 0));
   const top = { id: "top", itemStyle: { color: mix(t.surface, t.other, 0.6), ...edge(t.other, false), ...radius }, data: items("top", uncharted) };
   // The gray never dims either: it's the rest of the month, whoever is lit
-  const gray = { id: "rest", itemStyle: { color: mix(t.surface, t.other, 0.35), ...edge(t.other, false) }, data: rest.map((v, i) => ({ name: String(rows[i].k), value: [rows[i].k, v] })) };
+  const gray = { id: "rest", itemStyle: { color: mix(t.surface, t.other, 0.35), ...edge(t.other, false) }, data: rest.map((v, i) => ({ name: String(rows[i].k), value: [v, rows[i].k] })) };
   return [gray, ...slices, ...topBlocks, top];
 }
 
@@ -606,7 +659,7 @@ function paintFullNames(el, caps, fulls, focus, tops, cut, mids, slot, font) {
 function settleMonthly(el, st, series) {
   const was = st.last;
   // (each series' values by key)
-  st.last = new Map(series.filter((s) => s.id !== "rest").map((s) => [s.id, new Map(s.data.map((d) => d.value))]));
+  st.last = new Map(series.filter((s) => s.id !== "rest").map((s) => [s.id, new Map(s.data.map(({ value: [v, k] }) => [k, v]))]));
   const c = instances.get(el);
   if (st.settle) c?.off("finished", st.settle);
   st.settle = null;

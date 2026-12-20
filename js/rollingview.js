@@ -2,16 +2,16 @@
 // slider and smoothing sweeps, pins, and the graphs that follow its artists (the period bar's timeline,
 // the mix bar, monthly hours, the clock, Every play and Every day).
 import * as agg from "./aggregate.js";
-import { renderRolling, renderMonthly, renderClock, clockSmoothing, renderDiscovery, panDiscovery, currentZoom, focusArtist, holdFocus, toggleArtist, onZoomChange, linkStrip, hiddenIn, setRidges } from "./charts.js";
+import { renderRolling, renderMonthly, monthlyDrawn, slideMonthly, hoursTop, sliceKey, restView, renderClock, clockSmoothing, renderDiscovery, panDiscovery, currentZoom, focusArtist, holdFocus, toggleArtist, onZoomChange, linkStrip, hiddenIn, setRidges } from "./charts.js";
 import { setBrushBands } from "./brush.js";
-import { sweep, cancelSweep, travel, GROW_MS, MORPH_MS, FADE_MS, scaledMs, sweepSteps, EASE_OUT, easeInOut, CHASE_MS, tweenNumber, dur, litLook } from "./motion.js";
+import { sweep, cancelSweep, travel, GROW_MS, MORPH_MS, FADE_MS, scaledMs, sweepSteps, EASE_OUT, EASE_IN_OUT, easeInOut, CHASE_MS, tweenNumber, dur, litLook } from "./motion.js";
 import { updateMix } from "./mix.js";
 import { renderRaster, renderCalendar, panRaster, panRasterTo, endPanRaster, panCalendar, panCalendarTo, endPanCalendar, dragCalendar, dragCalendarTo, endDragCalendar } from "./every.js";
 import { updateSkips } from "./skips.js";
 import { tune } from "./tune.js";
 import { fmtH } from "./format.js";
 import { genreCoversIn } from "./views.js";
-import { $, state, noun, NOUN, extent, presetOf, presetLabel, rangePlays, shownPlays, splitKind, hooks, putOff, rangeTotals, MAX_PINS, WINDOWS, pan, onPan, drag } from "./state.js";
+import { $, state, noun, NOUN, extent, presetOf, presetLabel, rangePlays, shownPlays, splitKind, hooks, putOff, rangeTotals, MAX_PINS, WINDOWS, pan, onPan, drag, onDrag } from "./state.js";
 
 const paintArtistKey = () => hooks.paintArtistKey(); // key.js, through main.js
 
@@ -307,6 +307,7 @@ export function dragEvery(range) {
   if (!state.mixArgs) return;
   hooks.followThumbs?.(range); // (Every day's tile: thumbs.js)
   dragDiscovery(range);
+  dragMonthly(range);
   for (const [id, [start, to]] of Object.entries(DRAGS)) {
     const band = dragBand.get(id), off = band && (range.lo < band.lo || range.hi > band.hi);
     if (dragging.get(id) !== "drag" || off) {
@@ -387,8 +388,41 @@ const SPAN_WORDS = {
   12: ["Year", "year's"],
   24: ["2 Years", "two years'"],
 };
-export function paintMonthly(plays) {
+// The months of `plays` in bars of `span` months, with `names`' hours picked out, each at its key (sliceKey). A period
+// that starts or ends inside a bar's block holds only part of it: the bar keeps the days it covers (`part`)
+function monthRows(plays, names, span, range = state.range) {
+  const rows = agg.monthly(plays, names, 5, span);
+  for (const r of rows) r.k = sliceKey(r.month, span);
+  if (rows.length && range) {
+    const lo = agg.dayToDate(range.lo), hi = agg.dayToDate(range.hi);
+    rows.forEach((r, i) => {
+      const end = new Date(r.month.getFullYear(), r.month.getMonth() + span, 0);
+      const from = i === 0 && lo > r.month ? lo : r.month, to = i === rows.length - 1 && hi < end ? hi : end;
+      if (from > r.month || to < end) r.part = { from, to };
+    });
+  }
+  return rows;
+}
+// The shown plays (hidden artists left out) on days lo..hi
+const shownIn = (lo, hi) => {
+  const plays = agg.filterRange(state.plays, lo, hi);
+  if (!state.hidden.length) return plays;
+  const hidden = new Set(state.hidden);
+  return plays.filter((p) => !hidden.has(p.artist));
+};
+// A day's place on the monthly axis (keys, fractional): its bar's key, less half a bar, plus how far into its block it
+// is. viewOf: the window a range shows, from its first day's start to its last day's end.
+const keyAt = (day, span) => {
+  const d = agg.dayToDate(day), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return (d.getFullYear() * 12 + d.getMonth() + (d.getDate() - 1) / days) / span - 0.5;
+};
+const viewOf = (range, span) => [keyAt(range.lo, span), keyAt(range.hi + 1, span)];
+const firstDayOf = (k, span) => agg.dayIndex(new Date(Math.floor((k * span) / 12), (k * span) % 12, 1).getTime());
+let monthlyPan = null; // { pan, from, to: the views it slides between, top: [from, to] }
+let monthlyLand = 0; // a landing's second beat: the new artists, once the bars have landed with the ones they had
+export function paintMonthly(plays, tier = null) {
   if (!state.mixArgs || putOff($("chart-monthly").closest(".card"), () => paintMonthly())) return;
+  if (monthlyDrag) return; // (dragged: it slides, dragMonthly, and the let-go draws it)
   plays ??= shownPlays();
   const [artists, , , pins] = state.mixArgs;
   // state.mixArgs can lag a render behind the colors, so leave out any artist without a slot yet
@@ -399,21 +433,102 @@ export function paintMonthly(plays) {
   const span = agg.monthSpan(plays, tune.maxBars);
   $("monthly-title").textContent = `Top ${noun().Many} Every ${SPAN_WORDS[span][0]}`;
   const other = $("monthly-other").checked;
-  const rows = agg.monthly(plays, keyed, 5, span);
-  // A period that starts or ends inside a bar's block holds only part of it: the bar keeps the days it covers (`part`)
-  if (rows.length && state.range) {
-    const lo = agg.dayToDate(state.range.lo), hi = agg.dayToDate(state.range.hi);
-    rows.forEach((r, i) => {
-      const end = new Date(r.month.getFullYear(), r.month.getMonth() + span, 0);
-      const from = i === 0 && lo > r.month ? lo : r.month, to = i === rows.length - 1 && hi < end ? hi : end;
-      if (from > r.month || to < end) r.part = { from, to };
-    });
-  }
+  const rows = monthRows(plays, keyed, span);
   $("monthly-note").textContent =
     `Each ${SPAN_WORDS[span][1]} top ${noun().one} on top` + (other ? "" : `, among the ${noun().many} shown`) +
     (rows.some((r) => r.part) ? ` · * the period covers only part of this bar` : "");
-  renderMonthly($("chart-monthly"), rows, keyed, slots, pins, hover, new Set(state.hidden), span, other);
+  const el = $("chart-monthly"), drawn = monthlyDrawn(el), off = new Set(state.hidden);
+  clearTimeout(monthlyLand);
+  // A pan starting at the same bar size: the bars slide there (a window on the whole history), with the artists they
+  // have, the ones on screen as they are and the rest of the way's from its plays; the pan's end draws it as usual
+  if (pan && !pan.done && !pan.e && drawn && drawn.span === span && rows.length && monthlyPan?.pan !== pan) {
+    const a = Math.floor(Math.min(pan.from.lo, pan.to.lo)), b = Math.ceil(Math.max(pan.from.hi, pan.to.hi));
+    const had = new Map(drawn.rows.map((r) => [r.k, r]));
+    const all = monthRows(shownIn(a, b), drawn.names, span, null).map((r) => had.get(r.k) ?? r);
+    const to = restView(rows);
+    monthlyPan = { pan, from: drawn.view, to, top: [drawn.top, hoursTop(rows, other, to)] };
+    renderMonthly(el, all, drawn.names, drawn.slots, pins, hover, off, span, drawn.other, { view: drawn.view, top: drawn.top, ms: 0, caption: drawn.caption });
+    return;
+  }
+  if (pan && monthlyPan?.pan === pan) return; // (sliding: the pan's end draws it)
+  const ms = tier ? tier.ms : dur(MORPH_MS), ease = tier?.ease ?? EASE_IN_OUT;
+  // Landing on bars other than those on screen (a let-go) with other artists: the bars land first, with the artists
+  // they have, then the new artists come (a crossfade, as a pin's)
+  if (ms && drawn && drawn.span === span && rows.length && drawn.names.join("\u0000") !== keyed.join("\u0000") && !sameView(drawn.view, restView(rows))) {
+    renderMonthly(el, monthRows(plays, drawn.names, span), drawn.names, drawn.slots, pins, hover, off, span, other, { ms, ease });
+    monthlyLand = setTimeout(() => paintMonthly(), ms);
+    return;
+  }
+  renderMonthly(el, rows, keyed, slots, pins, hover, off, span, other, { ms, ease });
 }
+const sameView = (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+onPan((p) => {
+  if (monthlyPan?.pan !== p) return;
+  if (p.done) {
+    monthlyPan = null;
+    // (a pan cut short by a press on the period bar: the drag that follows slides on from here, dragMonthly)
+    return void queueMicrotask(() => drag.on || paintMonthly());
+  }
+  // (each end of the axis travels as that end of the pan's range does)
+  const u = (a, b, x) => (b !== a ? (x - a) / (b - a) : p.e);
+  const { from, to, top: [a, b] } = monthlyPan;
+  const view = [from[0] + (to[0] - from[0]) * u(p.from.lo, p.to.lo, p.at.lo), from[1] + (to[1] - from[1]) * u(p.from.hi, p.to.hi, p.at.hi)];
+  slideMonthly($("chart-monthly"), view, a + (b - a) * p.e);
+});
+// While the period window is dragged it slides too: drawn with the artists it had over the window and a length either
+// side (whole bars), then each frame its axis is the window's, a bar showing as much as the window covers of its
+// block; what was drawn as the drag started eases into it (MONTH_CHASE), and the hours' top chases the window's bars'
+// (on a log scale). The bars keep their heights under the window (one strip; those it had are kept as they were); a
+// window that leaves what's drawn draws more around it. Letting go lands it on the period as usual, on the drag's
+// tier: its edge bars' partial hours, then the new artists.
+const MONTH_CHASE = 120; // ms to cover most of the way
+let monthlyDrag = null; // { names, slots, span, other, caption, known: key -> row, rows, band, view, off, top, target, targetTop, raf, last }
+function dragMonthly(range) {
+  const el = $("chart-monthly");
+  if (!monthlyDrag) {
+    const drawn = monthlyDrawn(el);
+    if (!drawn || !drawn.rows.length || putOff(el.closest(".card"), () => paintMonthly())) return;
+    clearTimeout(monthlyLand);
+    monthlyPan = null;
+    monthlyDrag = { ...drawn, known: new Map(drawn.rows.map((r) => [r.k, r])), band: null, off: null, raf: 0, last: performance.now() };
+  }
+  const d = monthlyDrag, view = viewOf(range, d.span);
+  d.off ??= [d.view[0] - view[0], d.view[1] - view[1]];
+  if (!d.band || view[0] < d.band[0] || view[1] > d.band[1]) {
+    const len = view[1] - view[0], e = extent();
+    const k0 = Math.floor(view[0] - len + 0.5), k1 = Math.ceil(view[1] + len - 0.5);
+    d.band = [k0 - 0.5, k1 + 0.5];
+    const lo = Math.max(e.lo, firstDayOf(k0, d.span)), hi = Math.min(e.hi, firstDayOf(k1 + 1, d.span) - 1);
+    for (const r of monthRows(shownIn(lo, hi), d.names, d.span, null)) if (!d.known.has(r.k)) d.known.set(r.k, r);
+    d.rows = [...d.known.values()].sort((p, q) => p.k - q.k);
+    const [pins, hover] = [state.mixArgs[3], (name) => focusArtist($("chart-rolling"), name)];
+    renderMonthly(el, d.rows, d.names, d.slots, pins, hover, new Set(state.hidden), d.span, d.other, { view: d.view, top: d.top, ms: 0, caption: d.caption });
+  }
+  d.target = view;
+  d.targetTop = hoursTop(d.rows, d.other, view);
+  d.raf ||= requestAnimationFrame(monthlyTick);
+}
+function monthlyTick(now) {
+  const d = monthlyDrag;
+  if (!d) return;
+  d.raf = 0;
+  const k = dur(1) ? 1 - Math.exp(-Math.max(0, now - d.last) / MONTH_CHASE) : 1;
+  d.last = now;
+  d.off = d.off.map((o) => (Math.abs(o * (1 - k)) < 1e-3 ? 0 : o * (1 - k)));
+  d.view = [d.target[0] + d.off[0], d.target[1] + d.off[1]];
+  const far = Math.abs(Math.log(d.top / d.targetTop)) > 1e-3;
+  d.top = far ? Math.exp(Math.log(d.top) + (Math.log(d.targetTop) - Math.log(d.top)) * k) : d.targetTop;
+  slideMonthly($("chart-monthly"), d.view, d.top);
+  if (far || d.off[0] || d.off[1]) d.raf = requestAnimationFrame(monthlyTick);
+}
+// (once the drag is over, after the let-go's last range and artists are in: state.js onDrag)
+function endDragMonthly() {
+  if (!monthlyDrag) return;
+  cancelAnimationFrame(monthlyDrag.raf);
+  monthlyDrag = null;
+  paintMonthly(undefined, { ms: dur(CHASE_MS), ease: EASE_OUT });
+}
+onDrag((on) => on || endDragMonthly());
 $("monthly-other").addEventListener("change", () => paintMonthly());
 
 // What the period found: the items first heard in it (or, with "Reached threshold", whose hours all time reached
