@@ -1,5 +1,12 @@
 # Product todos
 
+- [ ] **NEXT: dragging the period is laggy** (the owner's top priority, Dec 2026). Every graph now moves the right way, but
+  the drag still feels heavy in real Brave on the owner's Mac (live site too). Measured so far (headless, loaded Mac): most
+  thumbnail cost is ECharts `setOption` in the Top … View and Hours tiles (46–134 ms a paint); proposed fix, not built: slide
+  their time axis during a drag instead of rebuilding their series, as the Every month and Rank race tiles now do. Then
+  Discovery's per-frame slide (what holds the bar back with it open) and Every month's ~5 ms a frame. Measure with
+  `motion_check.py` `hand` drags, `--throttle 4` (closer to what the owner feels) and back-to-back runs against main.
+
 - [ ] **Personalized share cards.** Let someone turn a selected artist, song, or listening period into a poster they would want to post. Show the music, one meaningful number, and the date range. Keep the existing graph download available.
 - [ ] **Give the music more room.** Move the feedback invitation to a quiet help or footer link and put the community invitation in the Community tab. Keep sharing opt-in and show what gets sent before someone agrees. *(Started: the landing page's checkbox is now a card on the Community tab, with a preview of what's sent. Still to do: the top bar's "Share with the community" button and the feedback invitation.)*
 - [ ] **Invite contributions.** Add a `CONTRIBUTING.md` and a call for contributions in `README.md`: people make their own graphs and send PRs, or ask for one through "Missing something?" (that form is the suggest-a-graph button; don't add another). *(Asked 2026-11-22, not started.)*
