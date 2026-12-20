@@ -580,21 +580,25 @@ function drop(n) {
 }
 
 // Puts every slice, outline and label where its cur says, and shows the labels that fit
+// (a value written only when it changes: the flight redraws every frame, and an unchanged write still restyles)
+const put = (el, k, v) => void (el.getAttribute(k) !== String(v) && el.setAttribute(k, v));
 function draw() {
   const el = $("sunburst");
-  const W = el.clientWidth;
+  // (in the gallery's flight, the plot's width as it was read when the flight began: read each frame, after the
+  // frame's writes, it laid out and restyled the whole page every frame. docs/arrivals.md, "Read, then write")
+  const W = fly?.W ?? el.clientWidth;
   if (!W || !svg) return;
   const H = Math.min(W, fitH(el) ?? MAX_SIZE);
   // (in the gallery's flight, the circle is the thumbnail's, lower down and to the right: fly, from arriveSunburst)
   const c = fly?.c ?? 1;
   svg.setAttribute("viewBox", `${(-W / 2 - (fly ? fly.dx * (1 - c) : 0)).toFixed(2)} ${(-H / 2 - (fly ? fly.dy * (1 - c) : 0)).toFixed(2)} ${W} ${H}`);
-  svg.setAttribute("width", W);
-  svg.setAttribute("height", H);
+  put(svg, "width", W);
+  put(svg, "height", H);
   R = H / 2 - 1;
   if (!tune.sunReach) edge = null;
   else if (edge?.W !== W) edge = measure(W);
   gap = fly ? fly.gap + (GAP - fly.gap) * c : GAP;
-  svg.style.setProperty("--sun-px", gap / GAP);
+  if (svg.style.getPropertyValue("--sun-px") !== String(gap / GAP)) svg.style.setProperty("--sun-px", gap / GAP);
   if (fly) {
     R = fly.R + (R - fly.R) * c;
     layers.labels.style.opacity = Math.min(1, c / 0.4).toFixed(3);
@@ -753,6 +757,8 @@ export function arriveSunburst(look, ids, toThumb, ms) {
   if (!toThumb && !fly) return true; // (already itself)
   fly ??= { c: 1, raf: 0 };
   Object.assign(fly, look);
+  // (read once, before the flight writes anything: each frame draws with it, writing only)
+  fly.W = $("sunburst").clientWidth;
   cancelAnimationFrame(fly.raf);
   const from = fly.c, to = toThumb ? 0 : 1;
   const end = () => {
