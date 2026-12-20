@@ -997,8 +997,8 @@ function slideEnd(paint) {
 // period's length (the period it started on, and as long again either side); each frame its axis is the window's, a
 // slice's point where the window has covered that share of its block, what was drawn easing into it (RANK_CHASE). Hover
 // is off meanwhile. A window that leaves what's drawn draws more around it (what's drawn stays as it is). Letting go,
-// the axis lands on the period's slices (CHASE_MS, easing out); then it's drawn as usual (paintRankRace), the lines that
-// left diving away, names moving to their new best points, colors changing.
+// the axis lands on the period's slices (CHASE_MS, easing out); then it's drawn as usual (paintRankRace, on the same
+// tier), the lines that left diving away, names moving to their new best points, colors changing.
 const RANK_CHASE = 120; // ms to cover most of the way
 // { known: key -> its ranks, as drawn, span, who, n: the period's slices, start: its first key, band: the keys drawn,
 // range: the window last read, target: its view, off: what's drawn less it, easing away, raf, last, land: the landing }
@@ -1094,7 +1094,8 @@ function dragLand() {
     viewTo([from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u]);
     if (u < 1) return void (d.raf = requestAnimationFrame(d.land));
     dragged = null;
-    slideEnd(true);
+    slideEnd(false);
+    paintRankRace(CHASE_MS); // (still the drag's: its tier)
   };
   if (!ms) return d.land(t0);
   d.raf = requestAnimationFrame(d.land);
