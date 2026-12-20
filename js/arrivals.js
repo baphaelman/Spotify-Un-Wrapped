@@ -90,7 +90,7 @@ export const ARRIVALS = {
     const series = thumb?.getOption()?.series ?? [], rest = series.find((s) => s?.id === "rest"), top = series.find((s) => s?.id === "top");
     if (!rest || !top) return false;
     // (a lit artist's slices, m{k}: its months' hours where it isn't the top, in its color)
-    const slices = new Map(series.filter((s) => /^m\d+$/.test(s?.id) && s.data.some((v) => v > 0)).map((s) => [s.id, s.itemStyle.color]));
+    const slices = new Map(series.filter((s) => /^m\d+$/.test(s?.id) && s.data.some((v) => v.value[0] > 0)).map((s) => [s.id, s.itemStyle.color]));
     // (the thumbnail's plot is squatter than the card's: its bars stand this much taller, for the same width)
     const box = (c) => c.getModel().getComponent("grid").coordinateSystem.getRect();
     const a = box(thumb), b = box(echarts.getInstanceByDom($("chart-monthly")));

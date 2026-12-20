@@ -256,13 +256,41 @@ function whoOf(keyed = (state.mixArgs?.[0] ?? []).filter((a) => state.colorSlots
   const hidden = new Set(state.hidden), inKey = new Set(keyed);
   return otherInput.checked ? (p) => (hidden.has(p.artist) ? null : p.artist) : (p) => (inKey.has(p.artist) ? p.artist : null);
 }
-// The chart's lines as it draws them at rest, for the gallery's thumbnail: { MAX, n: slices, lines: [{ a, col, ys }] }
-// (col: the artist's color, or none for the grays; ys: its rank in each slice, past MAX + 0.4 below the floor)
+// The chart's lines as it draws them at rest, for the gallery's thumbnail: { MAX, k0: the first slice's key, span, n:
+// slices, lines: [{ a, col, ys }] } (col: the artist's color, or none for the grays; ys: its rank in each slice, past
+// MAX + 0.4 below the floor)
 export function rankLines(t) {
   if (!state.plays || !state.range) return null;
-  const { rows, MAX, names, colors } = rankPlan(t);
-  return { MAX, n: rows.length, lines: [...names].map((a) => ({ a, col: colors.get(a), ys: rows.map((m) => yOf(m, a, MAX)) })) };
+  const { rows, MAX, names, colors, k0, span } = rankPlan(t);
+  return { MAX, k0, span, n: rows.length, lines: [...names].map((a) => ({ a, col: colors.get(a), ys: rows.map((m) => yOf(m, a, MAX)) })) };
 }
+// The same over a strip of periods, for the thumbnail sliding with a pan or a drag: parts are day ranges {lo, hi}, each
+// ranked on its own, a slice's ranks the first part's to have it (so a period shows as it does at rest, and the last
+// part, all of them, fills the rest); every item that reached the positions in any slice gets a line
+export function rankLinesOver(t, parts, span) {
+  if (!state.plays || !parts.length) return null;
+  const keyed = (state.mixArgs?.[0] ?? []).filter((a) => state.colorSlots.has(a) && !state.hidden.includes(a));
+  const MAX = otherInput.checked ? tune.rankMax : Math.max(1, keyed.length), who = whoOf(keyed), known = new Map();
+  for (const { lo, hi } of parts) {
+    const r = ranksOf(agg.filterRange(state.plays, lo, hi), span, months, who);
+    r.rows.forEach((m, i) => known.has(r.k0 + i) || known.set(r.k0 + i, m));
+  }
+  if (!known.size) return null;
+  const keys = [...known.keys()], k0 = Math.min(...keys), k1 = Math.max(...keys), rows = [];
+  for (let k = k0; k <= k1; k++) rows.push(known.get(k) ?? new Map());
+  const colors = new Map();
+  for (const [name, slot] of state.colorSlots) if (state.chartNames?.includes(name)) colors.set(name, t.series[slot]);
+  const hidden = new Set(state.hidden), names = new Set();
+  for (const m of rows) for (const [a, e] of m) if (e.r <= MAX && !hidden.has(a)) names.add(a);
+  return { MAX, k0, span, n: rows.length, lines: [...names].map((a) => ({ a, col: colors.get(a), ys: rows.map((m) => yOf(m, a, MAX)) })) };
+}
+// The slice size the chart takes for a period (as rankPlan), and where a day falls in slices (its slice's key plus how
+// far into its block it is)
+export const rankSpan = (range) => agg.monthSpan(agg.filterRange(state.plays, range.lo, range.hi), tune.maxBars + 1);
+export const sliceAt = (day, span) => {
+  const d = agg.dayToDate(day), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return (d.getFullYear() * 12 + d.getMonth() + (d.getDate() - 1) / days) / span;
+};
 // A key for what rankLines depends on beyond the period and the chart's artists
 export const rankKey = () => [otherInput.checked, months, tune.rankMax, tune.rankDive].join("|");
 
@@ -1004,11 +1032,6 @@ const RANK_CHASE = 120; // ms to cover most of the way
 // range: the window last read, target: its view, off: what's drawn less it, easing away, raf, last, land: the landing }
 let dragged = null;
 onDrag((on) => (on ? dragStart() : dragLand()));
-// (a day's place in slices: its slice's key plus how far into its block it is)
-const sliceAt = (day, span) => {
-  const d = agg.dayToDate(day), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  return (d.getFullYear() * 12 + d.getMonth() + (d.getDate() - 1) / days) / span;
-};
 const firstDay = (k, span) => agg.dayIndex(new Date(Math.floor((k * span) / 12), (k * span) % 12, 1).getTime());
 function dragStart() {
   if (dragged?.land) {

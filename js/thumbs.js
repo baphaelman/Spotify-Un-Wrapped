@@ -9,9 +9,9 @@
 import { state, shownPlays, rangeTotals, OTHER, WINDOWS, catchUp, soon, onPan, pan, hooks, extent, drag, onDrag } from "./state.js";
 import { coverFor, knownCover } from "./covers.js";
 import { chart, clockShares, clockSmoothing, TILE_EDGE, clipBandEdges, EDGE_GAP, MONTH_SHADE } from "./charts.js";
-import { rankLines, rankKey } from "./rankrace.js";
+import { rankLines, rankKey, rankLinesOver, rankSpan, sliceAt } from "./rankrace.js";
 import { tokens, alpha, mix } from "./colors.js";
-import { DAY, HOUR, isSkip, isPick, monthSpan, clockBy, firstHeard, firstHeardTracks, dayToDate } from "./aggregate.js";
+import { DAY, HOUR, isSkip, isPick, monthSpan, monthly, filterRange, clockBy, firstHeard, firstHeardTracks, dayToDate } from "./aggregate.js";
 import { tune } from "./tune.js";
 import { CHASE_MS, ENTER_MS, MORPH_MS, FADE_MS, EASE_OUT, EASE_IN_OUT, dur, easeOut, easeInOut, litLook, setOptionFaded, drawStill } from "./motion.js";
 import { fmtH, hoursText } from "./format.js";
@@ -107,7 +107,7 @@ function digest() {
     }
     Object.assign(mo, { top, topH, own, mine, mineH, by: artists.map((n) => mo.each.get(n) ?? 0), each: null });
   }
-  memo = { key, artists, k, K, nb, per, lo, days, series, total, parts, skip, hours, daily, raster, found: foundShown, months };
+  memo = { key, artists, k, K, nb, per, lo, days, series, total, parts, skip, hours, daily, raster, found: foundShown, months, mk0: m0, mspan: span };
   return memo;
 }
 
@@ -162,6 +162,80 @@ function clockBands(d) {
   const data = share.map((v, k) => v.map((x, h) => [h, bottom[k][h] + x]));
   clockMemo = { key, curve, all: [...keyed, OTHER], data };
   return clockMemo;
+}
+
+// ---------- Strips: Every month's and Rank race's tiles, windows on the whole history ----------
+// As their cards do, they stand their bars and points at their slice keys (months, or blocks of them, counted from
+// year 0), so a pan (wide.pan: the picture of either end, wide.at) or a drag of the period window slides them. A pan's
+// pictures hold both periods' slices, each period as it is at rest and the way between from all its plays; a drag's
+// hold the window and a length either side, the axis the window's (a slice showing as much as the window covers).
+const shownIn = (lo, hi) => {
+  const plays = filterRange(state.plays, lo, hi);
+  if (!state.hidden.length) return plays;
+  const hidden = new Set(state.hidden);
+  return plays.filter((p) => !hidden.has(p.artist));
+};
+const keyOfDay = (day, span) => {
+  const d = dayToDate(day);
+  return Math.floor((d.getFullYear() * 12 + d.getMonth()) / span);
+};
+// (a period's first and last slices)
+const keysOf = (r, span) => [keyOfDay(r.lo, span), keyOfDay(r.hi, span)];
+// The window and a length either side, inside the history
+const bandOf = ({ lo, hi }) => {
+  const len = hi - lo + 1, e = extent();
+  return { lo: Math.max(e.lo, lo - len), hi: Math.min(e.hi, hi + len) };
+};
+// Days lo..hi's months, by key, as the digest has them: { hours, top, topH, own, mine, mineH, by }
+function monthsOver({ lo, hi }, artists, span) {
+  const out = new Map();
+  for (const r of monthly(shownIn(lo, hi), artists, 1, span)) {
+    let own = 0, mine = "", mineH = 0;
+    r.by.forEach((h, i) => {
+      own += h;
+      if (h > mineH) (mine = artists[i]), (mineH = h);
+    });
+    out.set(Math.floor((r.month.getFullYear() * 12 + r.month.getMonth()) / span), { hours: r.hours, top: r.top[0]?.name ?? "", topH: r.top[0]?.hours ?? 0, own, mine, mineH, by: r.by });
+  }
+  return out;
+}
+// (the top ECharts would give an axis of n steps up to v)
+const niceMax = (v, n) => {
+  if (!(v > 0)) return 1;
+  const step = echarts.number.nice(v / n, true);
+  return Math.ceil(v / step) * step;
+};
+const union = (p) => ({ lo: Math.floor(Math.min(p.from.lo, p.to.lo)), hi: Math.ceil(Math.max(p.from.hi, p.to.hi)) });
+// Every month's bars ([{ k, ...month }]) and the keys its axis shows (view: a bar's are its key ± half)
+function monthStrip(d) {
+  if (wide?.pan) {
+    const p = wide.pan, span = wide.mspan, own = monthsOver(wide.at === "from" ? p.from : p.to, d.artists, span);
+    const months = [...monthsOver(union(p), d.artists, span)].map(([k, m]) => ({ k, ...(own.get(k) ?? m) }));
+    wide.views = [p.from, p.to].map((r) => keysOf(r, span)).map(([a, b]) => [a - 0.5, b + 0.5]);
+    // (and the other end's own months, for the hours' top it lands on)
+    const other = monthsOver(wide.at === "from" ? p.to : p.from, d.artists, span);
+    return { months, view: wide.views[wide.at === "from" ? 0 : 1], other: [...other].map(([k, m]) => ({ k, ...m })) };
+  }
+  if (drag.on) {
+    const { lo, hi } = state.range;
+    const months = [...monthsOver(bandOf(state.range), d.artists, d.mspan)].map(([k, m]) => ({ k, ...m }));
+    return { months, view: [sliceAt(lo, d.mspan) - 0.5, sliceAt(hi + 1, d.mspan) - 0.5] };
+  }
+  return { months: d.months.map((m, i) => ({ k: d.mk0 + i, ...m })), view: [d.mk0 - 0.5, d.mk0 + d.months.length - 0.5] };
+}
+// Rank race's lines (rankLines' form) and the keys its axis shows (view: a period's first and last slices)
+function rankStrip(d, t) {
+  if (wide?.pan) {
+    const p = wide.pan, r = rankLinesOver(t, [wide.at === "from" ? p.from : p.to, union(p)], wide.rspan);
+    wide.views = [p.from, p.to].map((x) => keysOf(x, wide.rspan));
+    return r && { ...r, view: wide.views[wide.at === "from" ? 0 : 1] };
+  }
+  if (drag.on) {
+    const { lo, hi } = state.range, span = rankSpan(state.range), r = rankLinesOver(t, [bandOf(state.range)], span);
+    return r && { ...r, view: [sliceAt(lo, span), sliceAt(hi + 1, span) - 1] };
+  }
+  const r = rankThumb(d, t);
+  return r && { ...r, view: [r.k0, r.k0 + Math.max(1, r.n - 1)] };
 }
 
 // Rank race's lines as its card draws them (rankrace.js rankLines), kept while nothing they depend on changes
@@ -481,36 +555,45 @@ export const THUMBS = {
   // ranked among themselves over BUCKETS slices (that one crossfades).
   "rank-card": (d, t) => {
     if (tune.rankThumb) return rankAmong(d, t);
-    const r = rankThumb(d, t);
+    const r = rankStrip(d, t);
     if (!r) return { series: [] };
     const lit = litAmong(r.lines.map((l) => l.a));
     return {
-      grid: { left: 0, right: 0, top: 3, bottom: 0 }, xAxis: axis("value", { min: 0, max: Math.max(1, r.n - 1) }),
+      // (each point at its slice's key, named by it, so ECharts carries it to the key's new place)
+      grid: { left: 0, right: 0, top: 3, bottom: 0 }, xAxis: axis("value", { min: r.view[0], max: r.view[1] }),
       yAxis: guides(t, { inverse: true, min: 1, max: r.MAX + 0.4, interval: 1 }),
       series: r.lines.map((l) => ({
         type: "line", id: l.a, symbol: "none", smooth: 0.5, smoothMonotone: "x", z: l.col ? 3 : 1,
         lineStyle: { width: l.col ? 1.25 : 0.75, color: l.col ?? t.other, opacity: (l.col ? 1 : tune.rankGrayOpacity) * RANK_DIM(lit(l.a)) },
-        data: l.ys.map((y, i) => [i, y]),
+        data: l.ys.map((y, i) => ({ name: String(r.k0 + i), value: [r.k0 + i, y] })),
       })),
     };
   },
   // … Every Month: the card's bars pared down, each month's hours with its top item on top in its color (gray when
   // it isn't one of the chart's), the rest one quiet gray. Without everyone else, as the card has it, a month is
   // only the chart's artists, the biggest of them on top.
+  // Its bars stand at their keys, named by them, so a pan or a drag slides them (monthStrip); they run past the axis' ends
+  // unclipped, the tile cutting them off.
   "monthly-card": (d, t) => {
-    const all = otherOn("monthly-card");
+    const all = otherOn("monthly-card"), { months, view, other } = monthStrip(d);
+    // (each value [hours, key], as the card's: ECharts stacks the first value)
+    const at = (v, m, o) => ({ name: String(m.k), value: [r1(v), m.k], ...o }), bars = { type: "bar", stack: "a", encode: { x: 1, y: 0 }, clip: false };
     const bar = (m) => (all ? [m.hours, m.top, m.topH] : [m.own, m.mine, m.mineH]);
     // (a lit artist's months, where they aren't its top, as a slice of their own out of the gray: m{k}, the card's ids)
     const lit = litAmong(d.artists), slice = (m, k) => (isLit(lit(d.artists[k])) && bar(m)[1] !== d.artists[k] ? m.by[k] : 0);
+    const topIn = (ms, [a, b]) => niceMax(Math.max(0, ...ms.filter((m) => m.k + 0.5 > a && m.k - 0.5 < b).map((m) => bar(m)[0])), 3);
+    const top = topIn(months, view);
+    if (wide?.views) wide.tops = [top, topIn(other, wide.views[1])];
     const slices = d.artists.map((n, k) => ({
-      type: "bar", stack: "a", id: `m${k}`, itemStyle: { color: mix(t.surface, colorOf(t, n), MONTH_SHADE[lit(n)]) }, data: d.months.map((m) => r1(slice(m, k))),
+      ...bars, id: `m${k}`, itemStyle: { color: mix(t.surface, colorOf(t, n), MONTH_SHADE[lit(n)]) }, data: months.map((m) => at(slice(m, k), m)),
     }));
     return {
-      grid: { left: 0, right: 0, top: 2, bottom: 1 }, xAxis: base(t, "category", { data: keys(d.months.length) }), yAxis: guides(t, { splitNumber: 3 }),
+      // (its hours' top the bars in view's, not those past its ends: a slide eases it between its ends')
+      grid: { left: 0, right: 0, top: 2, bottom: 1 }, xAxis: base(t, "value", { min: view[0], max: view[1] }), yAxis: guides(t, { splitNumber: 3, max: top }),
       series: [
-        { type: "bar", stack: "a", id: "rest", barCategoryGap: "26%", itemStyle: { color: mix(t.surface, t.other, 0.28) }, data: d.months.map((m) => r1(bar(m)[0] - bar(m)[2] - d.artists.reduce((s, _, k) => s + slice(m, k), 0))) },
+        { ...bars, id: "rest", barCategoryGap: "26%", itemStyle: { color: mix(t.surface, t.other, 0.28) }, data: months.map((m) => at(bar(m)[0] - bar(m)[2] - d.artists.reduce((s, _, k) => s + slice(m, k), 0), m)) },
         ...slices,
-        { type: "bar", stack: "a", id: "top", data: d.months.map((m) => ({ value: r1(bar(m)[2]), itemStyle: { color: crown(t, bar(m)[1]), borderRadius: [2, 2, 0, 0] } })) },
+        { ...bars, id: "top", data: months.map((m) => at(bar(m)[2], m, { itemStyle: { color: crown(t, bar(m)[1]), borderRadius: [2, 2, 0, 0] } })) },
       ],
     };
   },
@@ -908,10 +991,13 @@ onDrag((on) => {
 // order, ECharts carries each from where it is to where it's going: the time axis slides (and stretches, for a preset
 // of another length) while new artists and values morph in the same move. Paints asked for meanwhile wait; as the pan
 // ends each is drawn at the period's own detail at once (the same picture). Every play's, on its own canvas, redraws
-// for the range on screen each frame, as it does while the period is dragged.
+// for the range on screen each frame, as it does while the period is dragged. (The strips slide their own way: below.)
 const SLIDE = { "rolling-card": ["chart-rolling", TILE_EDGE], "hours-card": ["chart-rolling-hours", 0], "discovery-card": null };
 let slide = null; // { pan, t0, span, from: id -> option, step: id -> step, landed: ids, raster: its tile or false }
-let wide = null; // while a paint draws over both periods: { span, win, land, step } (ms, ms, ms, points)
+// while a paint draws over both periods: { span, win, land, step } (ms, ms, ms, points); for a strip's, pan, at (which
+// end's picture: "from" or "to"), mspan or rspan (its slice size) and, set as it's drawn, views (the keys each end shows)
+// and tops (Every month's hours' top at each end)
+let wide = null;
 // A range of days (fractional on a pan's way) as times, its last day whole
 const msOf = (d) => dayToDate(Math.floor(d)).getTime() + (d - Math.floor(d)) * DAY;
 const spanOf = (r) => [msOf(r.lo), msOf(r.hi + 1) - 1];
@@ -933,6 +1019,8 @@ onPan((p) => {
   if (raster && state.mixArgs)
     rasterThumb(raster, { ...everyArgs("raster-card"), lo: Math.round(p.at.lo), hi: Math.round(p.at.hi) });
   if (p.done && slide?.pan === p) slideEnd();
+  if (!p.done && strips?.pan !== p) stripStart(p);
+  if (strips?.pan === p) (p.done ? stripEnd() : stripMove(p));
 });
 function slideStart(p) {
   const span = [msOf(Math.min(p.from.lo, p.to.lo)), msOf(Math.max(p.from.hi, p.to.hi) + 1) - 1];
@@ -971,6 +1059,51 @@ function slideEnd() {
     const el = els.get(id);
     if (el) soon(el, () => el.offsetParent && paintOne(id, el, tokens(), 0, true), 1);
   }
+}
+
+// ---------- The strips with a pan ----------
+// Every month's and Rank race's tiles slide on the pan's own clock, as their cards do: as it starts each draws the
+// slices of both periods with what it has (the old period as on screen, the way between from its plays, the artists
+// it has), and each frame moves its axis there (Every month's hours' top easing to the new period's); the pan's end
+// paints it as usual, its new values and artists morphing in on the beat after it. Paints asked for meanwhile wait. A
+// strip whose ends take other slice sizes morphs as usual.
+const STRIPS = { "monthly-card": "mspan", "rank-card": "rspan" };
+let strips = null; // { pan, ids: id -> { views, tops } }
+function stripStart(p) {
+  if (strips) stripEnd();
+  strips = { pan: p, ids: new Map() };
+  const t = tokens(), days = (r) => ({ lo: Math.floor(r.lo), hi: Math.ceil(r.hi) }), [a, b] = [days(p.from), days(p.to)];
+  const sizes = { mspan: (r) => monthSpan(shownIn(r.lo, r.hi), tune.maxBars), rspan: (r) => (tune.rankThumb ? -1 : rankSpan(r)) };
+  for (const [id, size] of Object.entries(STRIPS)) {
+    const el = els.get(id);
+    if (!el || !onScreen(el) || owed.has(el) || !chart(el).getOption()?.series?.length) continue;
+    const sb = sizes[size](b);
+    if (sb < 1 || sizes[size](a) !== sb) continue;
+    wide = { pan: p, at: "from", [size]: sb };
+    try {
+      const option = THUMBS[id]({ key: "", artists: (state.mixArgs?.[0] ?? []).filter((n) => n !== OTHER) }, t, { w: el.clientWidth, h: el.clientHeight });
+      if (!option?.series?.length || !wide.views) continue;
+      chart(el).setOption({ ...option, animation: false }, { replaceMerge: ["series"] });
+      strips.ids.set(id, { views: wide.views, tops: wide.tops });
+    } finally {
+      wide = null;
+    }
+  }
+}
+function stripMove(p) {
+  // (each end of the axis travels as that end of the pan's range does)
+  const u = (a, b, x) => (b !== a ? (x - a) / (b - a) : p.e);
+  for (const [id, { views: [from, to], tops }] of strips.ids) {
+    const c = echarts.getInstanceByDom(els.get(id));
+    if (!c) continue;
+    const view = [from[0] + (to[0] - from[0]) * u(p.from.lo, p.to.lo, p.at.lo), from[1] + (to[1] - from[1]) * u(p.from.hi, p.to.hi, p.at.hi)];
+    c.setOption({ xAxis: { min: view[0], max: view[1] }, ...(tops && { yAxis: { max: tops[0] + (tops[1] - tops[0]) * p.e } }) }, { lazyUpdate: false });
+  }
+}
+function stripEnd() {
+  const ids = [...strips.ids.keys()];
+  strips = null;
+  for (const id of ids) queue(id);
 }
 
 // ---------- Every day while the period moves ----------
@@ -1040,8 +1173,8 @@ export function paintThumb(id) {
 // (fade: a change of look, a hover, faded over that many ms, shapes and words, rather than morphed on CHASE_MS)
 // (land: a slide's end, at the period's own detail: what's there stays put, and what it adds fades in)
 function paintOne(id, el, t, fade = 0, land = false) {
-  // (one already moving to where a pan is going waits for its end: slideEnd)
-  if (slide?.landed.has(id)) return void owed.add(el);
+  // (one already moving to where a pan is going waits for its end: slideEnd, stripEnd)
+  if (slide?.landed.has(id) || strips?.ids.has(id)) return void owed.add(el);
   owed.delete(el);
   const start = performance.now();
   const d = digest();
