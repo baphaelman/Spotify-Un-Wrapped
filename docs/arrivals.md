@@ -66,8 +66,8 @@ What the solid flight does for you (gallery.js):
   zeroed into the gray, the thumbnail's colors and bar gap, and values scaled by `cardMax / thumbMax × stretch`.
   - Each bar's rect moves itself (`morphShapes`): its box from the values stacked as ECharts stacks the series, its
     corners and edge to nothing, its fill to the thumbnail's, in-out. The axes never change, so they only fade.
-  - Rects aren't clipped (a bar series clips its layout, not its drawing), so stretched bars stand above the plot
-    meanwhile.
+  - Rects are cut only at the plot's sides (`clipBars`, for sliding with the period), so stretched bars stand above
+    the plot meanwhile.
 - **Thumbnails light as their cards do** (thumbs.js "The lit look"): the hovered and pinned artists among what a
   thumbnail draws, by `litLook`, without the outline a pin adds in the card. Top … over time and Skips and picks wash
   the lit rows (a full-width bar on a grid of its own) and dim the rest, Rank race and When you listened dim the

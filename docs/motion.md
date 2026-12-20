@@ -35,6 +35,16 @@ matches what is moving.
   frame leaves, one at a time by their last cost, the one waiting longest first, and at least a quarter of the time
   (`DRAG_SHARE`): on a slow or busy machine they update a few times a second rather than stall or hold the bar up.
   The open graph's neighbours wait for the let-go. Measure with `motion_check.py <port> hand` (with `--throttle 4`).
+- **Time across slides; everything else morphs.** A graph or thumbnail with time running across (Top … View, Hours per
+  week, Discovery, Every play, Every day, Every month, Rank race) is a window on one strip of the whole history. On a
+  step or preset it draws both periods (what's on screen as it is, the way between from its plays) and moves its axis
+  each frame on the pan's clock (`onPan`), then the new values and artists morph in after; a change of slice size
+  regroups instead. While the window is dragged it draws the window and part of its length either side with the
+  artists it had, its axis the window's each frame (what was drawn eases into it, so nothing jumps as the drag
+  starts), and the let-go lands it on the period on the drag's tier. ECharts can't put a category axis between two
+  categories, so Every month's bars stand on a value axis at their slice keys, named by them (rank race counts its
+  slices the same way). A frame that only moves shapes can move them rather than lay them out again (rank race's
+  `moveSeries`, the strips' tiles in `thumbs.js`).
 - **Nothing snaps.** Every change on screen tweens: positions, sizes, colors, outlines, opacity. Only a
   drag tracks the pointer directly. ECharts applies style changes instantly, so restyle charts with
   `setOptionFaded` (`FADE_MS` for hover, `MORPH_MS` alongside a data morph), never a bare `setOption`.
