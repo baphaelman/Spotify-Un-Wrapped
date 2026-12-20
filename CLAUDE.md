@@ -143,6 +143,10 @@ One set of timings in `js/motion.js`, mirrored as `--motion-*` / `--ease-*` in `
 - **Graph cards keep their size.** A setting in the navbar (artist count, hiding or pinning an artist, the period, the
   view) must never move the reader up or down the page: a card's contents re-fit inside a constant height (rows thin
   or thicken, newcomers open where they go, leavers close) instead of the card growing or shrinking. A fitted card's height comes from the window (gallery.js `FIT`), not the data.
+- **Time across slides; everything else morphs.** A graph or thumbnail with time running across is a window on the
+  whole history (the strip in the period bar): a step or a drag slides its contents along with the window (draw a
+  margin either side), a change of length stretches it, and new artists or values settle after. A graph that sums up
+  the period (no time axis: the mix, the rings, All your …, When, Skips, Top … over time) morphs in place.
 - **Staggers** step `STAGGER_MS` (18) up to `STAGGER_MAX_MS` (240). **Reduced motion:** wrap JS durations in `dur()`
   and give CSS animations a `prefers-reduced-motion` entry.
 
