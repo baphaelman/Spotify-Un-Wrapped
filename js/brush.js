@@ -187,7 +187,7 @@ export function setBrushBands(next, morph) {
       const t = Math.max(0, Math.min(1, (now - t0) / ms)); // a frame's timestamp can precede t0
       const ev = easeV(Math.min(1, t / split));
       const eh = twoStep ? easeH(Math.max(0, (t - split) / (1 - split))) : ev;
-      applyBands(t === 1 ? next : blend(prev, next, ev, eh));
+      applyBands(t === 1 ? next : blend(prev, next, ev, eh, looksOnly));
       if (t < 1) morphRaf = requestAnimationFrame(tick);
       else $("brush-track").classList.remove("morphing");
     };
@@ -245,8 +245,9 @@ function prep(band) {
 
 // The bands a fraction `e` of the way from `a` to `b`: edges move, colors cross-fade; the timeline's ends a
 // fraction `eh` of the way
-function blend(a, b, e, eh = e) {
-  const mixed = (x, y) => ({
+function blend(a, b, e, eh = e, looksOnly = false) {
+  // (a change of look only: the edges are the new ones, as they are, so draw() reuses their shapes)
+  const mixed = (x, y) => looksOnly ? { lo: y.lo, hi: y.hi, pres: y.pres } : ({
     lo: y.lo.map((v, i) => x.lo[i] + (v - x.lo[i]) * e),
     hi: y.hi.map((v, i) => x.hi[i] + (v - x.hi[i]) * e),
     pres: y.pres.map((v, i) => x.pres[i] + (v - x.pres[i]) * e),
@@ -350,6 +351,42 @@ function position() {
 
 // The backdrop: each band as a pale tint of its artist's color, edged in the color, like the stack graph
 // above it (the shades are the same CSS variables), and a tick at each new year
+// (Each band's shapes are worked out once for its edges (shapeOf); a frame that changes only the looks, as a drag's
+// new artists or a hover do, sets the paths' styles and leaves the rest as it is: rebuilt every frame, the backdrop
+// was a good share of a drag's frames)
+const shapes = new WeakMap(); // a band's prepared hi edge -> { W, H, days, k, span, fill, stroke, defs, mask }
+let drawn = null; // { key, paths } what's on screen, and its paths (fill, stroke) per band
+function shapeOf(band, k, W, H) {
+  const memo = shapes.get(band.hi);
+  const span = `${model.first}|${model.last}`; // (where the timeline starts and ends places every point)
+  if (memo && memo.W === W && memo.H === H && memo.days === bands.days && memo.k === k && memo.span === span) return memo;
+  // About one point per two pixels is plenty, and always the last
+  const stride = Math.max(1, Math.floor(bands.days.length / (W / 2)));
+  const idx = [];
+  for (let i = 0; i < bands.days.length; i += stride) idx.push(i);
+  if (idx[idx.length - 1] !== bands.days.length - 1) idx.push(bands.days.length - 1);
+  const xs = idx.map((i) => xOf(bands.days[i], W).toFixed(1)); // the same for every band
+  const Y = (f) => ((1 - f) * H).toFixed(1);
+  // Where a band has no value its edges carry on flat and its presence (0..1) is what hides it: a mask whose
+  // opacity follows the presence along the timeline, so a gap can fade and grow, not just be there or not
+  const keep = idx.filter((i, j) => j === 0 || j === idx.length - 1 || band.pres[i] !== band.pres[idx[j - 1]] || band.pres[i] !== band.pres[idx[j + 1]]);
+  let defs = "", mask = "";
+  if (band.pres.some((v) => v < 1)) {
+    const id = `bm${k}`;
+    const stops = keep.map((i) => `<stop offset="${Math.min(1, Math.max(0, xOf(bands.days[i], W) / W)).toFixed(4)}" stop-color="#fff" stop-opacity="${band.pres[i].toFixed(3)}"/>`).join("");
+    defs = `<linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="0" x2="${W}" y1="0" y2="0">${stops}</linearGradient>` +
+      `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="url(#${id}g)"/></mask>`;
+    mask = `url(#${id})`;
+  }
+  const edge = (key) => idx.map((i, j) => `${xs[j]},${Y(band[key][i])}`);
+  const hi = edge("hi"), lo = edge("lo");
+  const out = { W, H, days: bands.days, k, span, defs, mask, stroke: `M${hi.join("L")}M${lo.join("L")}`, fill: `M${hi.join("L")}L${lo.reverse().join("L")}Z` };
+  shapes.set(band.hi, out);
+  return out;
+}
+const shapeIds = new WeakMap();
+let nextShape = 0;
+const shapeId = (o) => shapeIds.get(o) ?? (shapeIds.set(o, ++nextShape), nextShape);
 function draw() {
   if (!model) return;
   const W = trackW(), H = trackH();
@@ -357,55 +394,47 @@ function draw() {
   const n = days();
 
   const svg = $("brush-svg");
+  const looks = [];
+  let key = `${W}|${H}|${model.first}|${model.last}|`;
+  for (const [k, raw] of (bands?.days.length ? bands.bands : []).entries()) {
+    const band = prep(raw);
+    const m = lookOf(band);
+    if (m.alpha < 0.01) continue;
+    const g = shapeOf(band, k, W, H);
+    key += `${shapeId(g)},`;
+    const shade = `(${SHADES.filter((k) => m[k] > 0.0005).map((k) => `var(--shade-${SHADE_TOKENS[k]}) * ${m[k].toFixed(3)}`).join(" + ") || 0})`;
+    const alpha = m.alpha < 1 ? `;opacity:${m.alpha.toFixed(3)}` : "";
+    looks.push([g, `fill:color-mix(in srgb, ${band.color} calc(${shade} * 100%), var(--surface))${alpha}`,
+      `fill:none;stroke:${band.color};stroke-width:${m.width.toFixed(2)};stroke-linejoin:round${alpha}`]);
+  }
+  // The same shapes as on screen: only the looks
+  if (drawn?.key === key && svg.firstChild) {
+    looks.forEach(([, fill, stroke], i) => {
+      const [a, b] = drawn.paths[i];
+      if (a.getAttribute("style") !== fill) a.setAttribute("style", fill);
+      if (b.getAttribute("style") !== stroke) b.setAttribute("style", stroke);
+    });
+    return;
+  }
+
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.replaceChildren();
   const el = (tag, attrs) => {
     const e = document.createElementNS(SVG, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
     svg.append(e);
+    return e;
   };
-
-  if (bands?.days.length) {
-    // About one point per two pixels is plenty, and always the last
-    const stride = Math.max(1, Math.floor(bands.days.length / (W / 2)));
-    const idx = [];
-    for (let i = 0; i < bands.days.length; i += stride) idx.push(i);
-    if (idx[idx.length - 1] !== bands.days.length - 1) idx.push(bands.days.length - 1);
-    const xs = idx.map((i) => xOf(bands.days[i], W).toFixed(1)); // the same for every band
-    const Y = (f) => ((1 - f) * H).toFixed(1);
+  const paths = [];
+  if (looks.length) {
     const defs = document.createElementNS(SVG, "defs");
     svg.append(defs);
-    bands.bands.forEach((raw, k) => {
-      const band = prep(raw);
-      const m = lookOf(band);
-      if (m.alpha < 0.01) return;
-      // Where a band has no value its edges carry on flat and its presence (0..1) is what hides it: a mask whose
-      // opacity follows the presence along the timeline, so a gap can fade and grow, not just be there or not
-      const keep = idx.filter((i, j) => j === 0 || j === idx.length - 1 || band.pres[i] !== band.pres[idx[j - 1]] || band.pres[i] !== band.pres[idx[j + 1]]);
-      let mask = "";
-      if (band.pres.some((v) => v < 1)) {
-        const id = `bm${k}`;
-        const stops = keep.map((i) => `<stop offset="${Math.min(1, Math.max(0, xOf(bands.days[i], W) / W)).toFixed(4)}" stop-color="#fff" stop-opacity="${band.pres[i].toFixed(3)}"/>`).join("");
-        const holder = document.createElementNS(SVG, "g");
-        holder.innerHTML = `<linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="0" x2="${W}" y1="0" y2="0">${stops}</linearGradient>` +
-          `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="url(#${id}g)"/></mask>`;
-        defs.append(...holder.childNodes);
-        mask = `url(#${id})`;
-      }
-      const edge = (key) => idx.map((i, j) => `${xs[j]},${Y(band[key][i])}`);
-      const hi = edge("hi"), lo = edge("lo");
-      const stroke = `M${hi.join("L")}M${lo.join("L")}`;
-      const fill = `M${hi.join("L")}L${lo.reverse().join("L")}Z`;
-      const shade = `(${SHADES.filter((k) => m[k] > 0.0005).map((k) => `var(--shade-${SHADE_TOKENS[k]}) * ${m[k].toFixed(3)}`).join(" + ") || 0})`;
-      const alpha = m.alpha < 1 ? `;opacity:${m.alpha.toFixed(3)}` : "";
-      el("path", { d: fill, mask, style: `fill:color-mix(in srgb, ${band.color} calc(${shade} * 100%), var(--surface))${alpha}` });
-      el("path", {
-        d: stroke,
-        mask,
-        style: `fill:none;stroke:${band.color};stroke-width:${m.width.toFixed(2)};stroke-linejoin:round${alpha}`,
-      });
-    });
+    defs.innerHTML = looks.map(([g]) => g.defs).join("");
+    for (const [g, fill, stroke] of looks) {
+      paths.push([el("path", { d: g.fill, ...(g.mask && { mask: g.mask }), style: fill }), el("path", { d: g.stroke, ...(g.mask && { mask: g.mask }), style: stroke })]);
+    }
   }
+  drawn = { key, paths };
 
   // A tick and a label for each January 1, thinned so the labels never touch
   const startYear = dayToDate(model.first).getFullYear();
