@@ -1066,7 +1066,9 @@ function slideEnd() {
 // slices of both periods with what it has (the old period as on screen, the way between from its plays, the artists
 // it has), and each frame moves its axis there (Every month's hours' top easing to the new period's); the pan's end
 // paints it as usual, its new values and artists morphing in on the beat after it. Paints asked for meanwhile wait. A
-// strip whose ends take other slice sizes morphs as usual.
+// strip whose ends take other slice sizes morphs as usual. A frame moves the shapes drawn rather than drawing them
+// again (each series' group shifted and stretched, lines keeping their width): about a tenth of a millisecond, where
+// laying the tile out again took 3 to 4.
 const STRIPS = { "monthly-card": "mspan", "rank-card": "rspan" };
 let strips = null; // { pan, ids: id -> { views, tops } }
 function stripStart(p) {
@@ -1083,8 +1085,15 @@ function stripStart(p) {
     try {
       const option = THUMBS[id]({ key: "", artists: (state.mixArgs?.[0] ?? []).filter((n) => n !== OTHER) }, t, { w: el.clientWidth, h: el.clientHeight });
       if (!option?.series?.length || !wide.views) continue;
-      chart(el).setOption({ ...option, animation: false }, { replaceMerge: ["series"] });
-      strips.ids.set(id, { views: wide.views, tops: wide.tops });
+      const c = chart(el);
+      c.setOption({ ...option, animation: false }, { replaceMerge: ["series"] });
+      // (lines keep their width as they stretch, and lose ECharts' clip, which would move with them: the tile cuts them)
+      for (const m of c.getModel().getSeries()) {
+        const v = c.getViewOfSeriesModel(m);
+        if (v?._polyline) v._polyline.style.strokeNoScale = true;
+        v?._lineGroup?.removeClipPath();
+      }
+      strips.ids.set(id, { views: wide.views, tops: wide.tops, rect: c.getModel().getComponent("grid").coordinateSystem.getRect() });
     } finally {
       wide = null;
     }
@@ -1093,17 +1102,26 @@ function stripStart(p) {
 function stripMove(p) {
   // (each end of the axis travels as that end of the pan's range does)
   const u = (a, b, x) => (b !== a ? (x - a) / (b - a) : p.e);
-  for (const [id, { views: [from, to], tops }] of strips.ids) {
-    const c = echarts.getInstanceByDom(els.get(id));
-    if (!c) continue;
+  for (const [id, { views: [from, to], tops, rect }] of strips.ids) {
     const view = [from[0] + (to[0] - from[0]) * u(p.from.lo, p.to.lo, p.at.lo), from[1] + (to[1] - from[1]) * u(p.from.hi, p.to.hi, p.at.hi)];
-    c.setOption({ xAxis: { min: view[0], max: view[1] }, ...(tops && { yAxis: { max: tops[0] + (tops[1] - tops[0]) * p.e } }) }, { lazyUpdate: false });
+    const sx = (from[1] - from[0]) / (view[1] - view[0]), dx = ((from[0] - view[0]) * rect.width) / (view[1] - view[0]);
+    const sy = tops ? tops[0] / (tops[0] + (tops[1] - tops[0]) * p.e) : 1;
+    moveStrip(id, { x: dx, scaleX: sx, originX: rect.x, scaleY: sy, originY: rect.y + rect.height });
   }
 }
+function moveStrip(id, at) {
+  const c = echarts.getInstanceByDom(els.get(id));
+  for (const m of c?.getModel()?.getSeries() ?? []) c.getViewOfSeriesModel(m)?.group.attr(at);
+}
+// (the shapes laid out where they've got to, the same picture, before the paint morphs them)
 function stripEnd() {
-  const ids = [...strips.ids.keys()];
+  const ids = [...strips.ids];
   strips = null;
-  for (const id of ids) queue(id);
+  for (const [id, { views, tops }] of ids) {
+    moveStrip(id, { x: 0, scaleX: 1, scaleY: 1 });
+    echarts.getInstanceByDom(els.get(id))?.setOption({ animation: false, xAxis: { min: views[1][0], max: views[1][1] }, ...(tops && { yAxis: { max: tops[1] } }) });
+    queue(id);
+  }
 }
 
 // ---------- Every day while the period moves ----------
