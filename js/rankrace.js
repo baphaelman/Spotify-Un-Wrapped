@@ -1117,6 +1117,10 @@ function dragLand() {
     viewTo([from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u]);
     if (u < 1) return void (d.raf = requestAnimationFrame(d.land));
     dragged = null;
+    // (the lines that never reach the positions in the period, under its floor all along, go as it's drawn alone)
+    const seen = new Set();
+    for (const m of rows) for (const [a, e] of m) if (e.r <= st.MAX) seen.add(a);
+    st = { ...st, names: st.names.filter((a) => seen.has(a)) };
     slideEnd(false);
     paintRankRace(CHASE_MS); // (still the drag's: its tier)
   };

@@ -254,6 +254,7 @@ export function slideMonthly(el, view, top) {
 function clipBars(el) {
   const c = instances.get(el), r = c?.getModel()?.getComponent("grid")?.coordinateSystem?.getRect();
   if (!r) return;
+  let changed = false;
   for (const m of c.getModel().getSeries()) {
     const g = c.getViewOfSeriesModel(m)?.group;
     if (!g) continue;
@@ -262,9 +263,13 @@ function clipBars(el) {
       g.setClipPath(g._keepClip);
       g.removeClipPath = () => {};
     }
-    if (g._keepClip.shape.x !== r.x || g._keepClip.shape.width !== r.width) g._keepClip.setShape({ x: r.x, width: r.width });
+    if (g._keepClip.shape.x !== r.x || g._keepClip.shape.width !== r.width) {
+      g._keepClip.setShape({ x: r.x, width: r.width });
+      changed = true;
+    }
   }
-  c.getZr().refreshImmediately();
+  // (drawn again now, cut, rather than a frame later)
+  if (changed) c.getZr().refreshImmediately();
 }
 // The hours axis' top for the bars the view shows any of, as ECharts would pick it at rest (five steps of a round
 // number): what a slide eases toward. other: false, a bar is only the chart's artists.
@@ -383,10 +388,15 @@ const LINE_H = 2;
 // Where the plot puts the bars, from the view (so a slide's frames place everything as its bars are): mid(k), the
 // middle of key k's column, and unit, a column's width
 function cols(el, st) {
-  const { grid, view } = st, w = instances.get(el)?.getWidth() || el.clientWidth;
+  const { grid, view } = st, [w, h] = sizeOf(el);
   const unit = (w - grid.left - grid.right) / (view[1] - view[0]), x0 = grid.left - view[0] * unit;
-  return { unit, mid: (k) => x0 + k * unit, left: grid.left, right: w - grid.right };
+  return { unit, mid: (k) => x0 + k * unit, left: grid.left, right: w - grid.right, w, h };
 }
+// The chart's size as ECharts has it (the element's would lay the page out again after each frame's writes)
+const sizeOf = (el) => {
+  const c = instances.get(el);
+  return c && !c.isDisposed() ? [c.getWidth(), c.getHeight()] : [el.clientWidth, el.clientHeight];
+};
 // The overlays keep to the plot's width, as the bars do, so a column sliding past its edge is cut there too
 const clipTo = (box, { left, right }, w) => (box.style.clipPath = `inset(-20px ${Math.max(0, w - right)}px 0 ${left}px)`);
 function paintUnderlines(el, st, still = false) {
@@ -409,9 +419,9 @@ function paintUnderlines(el, st, still = false) {
   // What was drawn last, by key ({ span, who, rects }), if it was of the same bar size
   const before = layer._drawn?.span === st.span ? layer._drawn : null;
   const was = keys.map((k) => before?.who.get(k) ?? null);
-  const bottom = `${el.clientHeight - st.grid.top + 4}px`;
+  const bottom = `${at.h - st.grid.top + 4}px`;
   layer.classList.toggle("still", still);
-  clipTo(layer, at, el.clientWidth);
+  clipTo(layer, at, at.w);
   // One line per bar, by its key, so it travels with its bar
   const divs = (layer._divs ??= new Map());
   for (const [k, d] of divs) if (!st.at.has(k)) (d.remove(), divs.delete(k));
@@ -545,11 +555,11 @@ function paintCaptionMarks(el, st, still = false) {
   const { rows, off } = st, at = cols(el, st), { unit: slot, mid } = at;
   layer.classList.toggle("still", still);
   // (the whole names, over the captions, may reach past the plot)
-  clipTo(marks, at, el.clientWidth);
-  clipTo(caps, at, el.clientWidth);
+  clipTo(marks, at, at.w);
+  clipTo(caps, at, at.w);
   // The top of the plot (the line sits 4-6px above it), and the axis
   layer.style.setProperty("--gt", `${st.grid.top}px`);
-  layer.style.setProperty("--axis", `${el.clientHeight - st.grid.bottom}px`);
+  layer.style.setProperty("--axis", `${at.h - st.grid.bottom}px`);
   const focus = st.picked ?? st.hovered;
   const pinned = (n) => n != null && !!st.pins?.has(n) && !off.has(n);
   const tops = rows.map((r) => barView(st, r).top[0]?.name ?? null);
@@ -628,11 +638,11 @@ function paintFullNames(el, caps, fulls, focus, tops, cut, mids, slot, font) {
       if (runs.at(-1)?.[1] === i - 1) runs.at(-1)[1] = i;
       else runs.push([i, i]);
     });
-  const maxW = el.clientWidth - 8;
+  const [cw] = sizeOf(el), maxW = cw - 8;
   const spans = runs.map(([a, b]) => {
     let w = slot - 6, fit = fitLines(focus, w, font, CAP_LINES);
     while (fit.cut && w < maxW) fit = fitLines(focus, (w = Math.min(w + 8, maxW)), font, CAP_LINES);
-    const left = Math.min(Math.max((mids[a] + mids[b]) / 2 - w / 2, 4), el.clientWidth - 4 - w);
+    const left = Math.min(Math.max((mids[a] + mids[b]) / 2 - w / 2, 4), cw - 4 - w);
     const f = fulls[a];
     if (f.classList.contains("on")) return [left, left + w];
     // Arriving: laid out and clipped to its columns at once, then it opens out (.on)
@@ -645,6 +655,9 @@ function paintFullNames(el, caps, fulls, focus, tops, cut, mids, slot, font) {
     f.style.transition = "";
     return [left, left + w];
   });
+  // (nothing shown or showing: nothing to do, as on each frame of a slide)
+  if (!runs.length && !el._fullsOn) return;
+  el._fullsOn = runs.length > 0;
   const starts = new Set(runs.map(([a]) => a));
   fulls.forEach((f, i) => f.classList.toggle("on", starts.has(i)));
   caps.forEach((cap, i) => {

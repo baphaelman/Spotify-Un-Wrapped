@@ -475,8 +475,8 @@ onPan((p) => {
   const view = [from[0] + (to[0] - from[0]) * u(p.from.lo, p.to.lo, p.at.lo), from[1] + (to[1] - from[1]) * u(p.from.hi, p.to.hi, p.at.hi)];
   slideMonthly($("chart-monthly"), view, a + (b - a) * p.e);
 });
-// While the period window is dragged it slides too: drawn with the artists it had over the window and a length either
-// side (whole bars), then each frame its axis is the window's, a bar showing as much as the window covers of its
+// While the period window is dragged it slides too: drawn with the artists it had over the window and half its length
+// either side (whole bars: each frame lays out every bar drawn), then each frame its axis is the window's, a bar showing as much as the window covers of its
 // block; what was drawn as the drag started eases into it (MONTH_CHASE), and the hours' top chases the window's bars'
 // (on a log scale). The bars keep their heights under the window (one strip; those it had are kept as they were); a
 // window that leaves what's drawn draws more around it. Letting go lands it on the period as usual, on the drag's
@@ -495,8 +495,8 @@ function dragMonthly(range) {
   const d = monthlyDrag, view = viewOf(range, d.span);
   d.off ??= [d.view[0] - view[0], d.view[1] - view[1]];
   if (!d.band || view[0] < d.band[0] || view[1] > d.band[1]) {
-    const len = view[1] - view[0], e = extent();
-    const k0 = Math.floor(view[0] - len + 0.5), k1 = Math.ceil(view[1] + len - 0.5);
+    const half = (view[1] - view[0]) / 2, e = extent();
+    const k0 = Math.floor(view[0] - half + 0.5), k1 = Math.ceil(view[1] + half - 0.5);
     d.band = [k0 - 0.5, k1 + 0.5];
     const lo = Math.max(e.lo, firstDayOf(k0, d.span)), hi = Math.min(e.hi, firstDayOf(k1 + 1, d.span) - 1);
     for (const r of monthRows(shownIn(lo, hi), d.names, d.span, null)) if (!d.known.has(r.k)) d.known.set(r.k, r);
