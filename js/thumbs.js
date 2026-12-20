@@ -205,15 +205,20 @@ const niceMax = (v, n) => {
   const step = echarts.number.nice(v / n, true);
   return Math.ceil(v / step) * step;
 };
-const union = (p) => ({ lo: Math.floor(Math.min(p.from.lo, p.to.lo)), hi: Math.ceil(Math.max(p.from.hi, p.to.hi)) });
+// A pan's periods: this picture's own (wide.at's end), the other end's, and the days between them if they're apart
+function panParts() {
+  const { pan: p, at } = wide, own = at === "from" ? p.from : p.to, other = at === "from" ? p.to : p.from;
+  const lo = Math.ceil(Math.min(own.hi, other.hi)) + 1, hi = Math.floor(Math.max(own.lo, other.lo)) - 1;
+  return [own, other, ...(hi >= lo ? [{ lo, hi }] : [])];
+}
 // Every month's bars ([{ k, ...month }]) and the keys its axis shows (view: a bar's are its key ± half)
 function monthStrip(d) {
   if (wide?.pan) {
-    const p = wide.pan, span = wide.mspan, own = monthsOver(wide.at === "from" ? p.from : p.to, d.artists, span);
-    const months = [...monthsOver(union(p), d.artists, span)].map(([k, m]) => ({ k, ...(own.get(k) ?? m) }));
+    // (a month in two of them is its own period's, as at rest; the other end's own months give the top it lands on)
+    const p = wide.pan, span = wide.mspan, [own, other, gap] = panParts().map((r) => monthsOver(r, d.artists, span));
+    const all = new Map([...(gap ?? []), ...other, ...own]);
+    const months = [...all.keys()].sort((a, b) => a - b).map((k) => ({ k, ...all.get(k) }));
     wide.views = [p.from, p.to].map((r) => keysOf(r, span)).map(([a, b]) => [a - 0.5, b + 0.5]);
-    // (and the other end's own months, for the hours' top it lands on)
-    const other = monthsOver(wide.at === "from" ? p.to : p.from, d.artists, span);
     return { months, view: wide.views[wide.at === "from" ? 0 : 1], other: [...other].map(([k, m]) => ({ k, ...m })) };
   }
   if (drag.on) {
@@ -226,7 +231,7 @@ function monthStrip(d) {
 // Rank race's lines (rankLines' form) and the keys its axis shows (view: a period's first and last slices)
 function rankStrip(d, t) {
   if (wide?.pan) {
-    const p = wide.pan, r = rankLinesOver(t, [wide.at === "from" ? p.from : p.to, union(p)], wide.rspan);
+    const p = wide.pan, r = rankLinesOver(t, panParts(), wide.rspan);
     wide.views = [p.from, p.to].map((x) => keysOf(x, wide.rspan));
     return r && { ...r, view: wide.views[wide.at === "from" ? 0 : 1] };
   }

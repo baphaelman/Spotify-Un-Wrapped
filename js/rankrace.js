@@ -265,8 +265,8 @@ export function rankLines(t) {
   return { MAX, k0, span, n: rows.length, lines: [...names].map((a) => ({ a, col: colors.get(a), ys: rows.map((m) => yOf(m, a, MAX)) })) };
 }
 // The same over a strip of periods, for the thumbnail sliding with a pan or a drag: parts are day ranges {lo, hi}, each
-// ranked on its own, a slice's ranks the first part's to have it (so a period shows as it does at rest, and the last
-// part, all of them, fills the rest); every item that reached the positions in any slice gets a line
+// ranked on its own (so a period shows as it does at rest), a slice's ranks the first part's to have it; every item
+// that reached the positions in any slice gets a line
 export function rankLinesOver(t, parts, span) {
   if (!state.plays || !parts.length) return null;
   const keyed = (state.mixArgs?.[0] ?? []).filter((a) => state.colorSlots.has(a) && !state.hidden.includes(a));
