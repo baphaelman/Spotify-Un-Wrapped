@@ -14,10 +14,21 @@ import { baseAxis, chart, instances, row, tooltipBase, morphShapes, part } from 
 // and their palette slots; pins is {has, toggle}; hover(name|null) reports the pointer; off holds deselected
 // artists (never lit). other: false leaves everyone else out, so each bar is only the chart's artists and its
 // top artist is the biggest of them.
+// The bars stand on a value axis at their slice keys (sliceKey), so the chart is a window on the whole history: a
+// period's bars slide to another's (slideMonthly) rather than changing in place. opts: view, the keys the axis shows
+// (at rest restView: the rows', half a slice either side); top, the hours axis' top (at rest ECharts' own); ms and
+// ease, the morph (MORPH_MS in-out; 0 draws it at once); caption, whether captions show (at rest: when they fit).
 const FOLD = 0.03;
 const monthlyState = new WeakMap();
-export function renderMonthly(el, rows, names = [], slots = [], pins = null, hover = () => {}, off = new Set(), span = 1, other = true) {
+// A bar's key: its first month counted from year 0, in blocks of `span` months (as rank race counts its slices)
+export const sliceKey = (d, span) => Math.floor((d.getFullYear() * 12 + d.getMonth()) / span);
+export const restView = (rows) => (rows.length ? [rows[0].k - 0.5, rows.at(-1).k + 0.5] : [0, 1]);
+const sameView = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+export function renderMonthly(el, rows, names = [], slots = [], pins = null, hover = () => {}, off = new Set(), span = 1, other = true, opts = {}) {
   const t = tokens();
+  for (const r of rows) r.k ??= sliceKey(r.month, span);
+  const view = opts.view ?? restView(rows);
+  const ms = opts.ms ?? dur(MORPH_MS), ease = opts.ease ?? EASE_IN_OUT;
   const short = (d) => d.toLocaleDateString(undefined, { month: "short" });
   // A bar's period: "Mar 2024", "Jan–Jun 2024", "2024" or "2024–2025"
   const label = (d) =>
@@ -36,8 +47,8 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
   const day = (d, year) => d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
   const grid = { left: 48, right: 16, top: 28, bottom: 32 };
   // Room for a caption above each bar; too narrow and they're left off (the tooltip still names the top artist)
-  const slotW = rows.length ? (el.clientWidth - grid.left - grid.right) / rows.length : 0;
-  const caption = slotW >= 56;
+  const slotW = rows.length ? (el.clientWidth - grid.left - grid.right) / (view[1] - view[0]) : 0;
+  const caption = opts.caption ?? slotW >= 56;
   const slotOf = new Map(names.map((n, k) => [n, slots[k]]));
   const colorOf = (n) => (slotOf.has(n) ? t.series[slotOf.get(n)] : t.other);
   const c = chart(el);
@@ -48,11 +59,10 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
   // Captions: the top artist's name, in one row along the top of the plot above every column, with room for every
   // line a caption can take
   if (caption) grid.top += (CAP_LINES - 1) * CAP_LINE_H;
-  const st = { names, rows, span, other, t, off, pins, colorOf, underline: caption, grid, hovered: prev?.hovered ?? null, picked: prev?.picked ?? null, full: prev?.full ?? null, fullNext: prev?.full ?? null, last: fresh ? null : prev.last };
+  const st = { names, slots, rows, span, other, t, off, pins, colorOf, underline: caption, grid, view, top: opts.top ?? null, at: new Map(rows.map((r, i) => [r.k, i])), hovered: prev?.hovered ?? null, picked: prev?.picked ?? null, full: prev?.full ?? null, fullNext: prev?.full ?? null, last: fresh ? null : prev.last };
   monthlyState.set(el, st);
   // Bars morph until then; a hover's setOption before it would restart their easing (see focusMonthly)
-  st.busyUntil = fresh ? 0 : performance.now() + dur(MORPH_MS);
-  const captionOf = (r) => barView(st, r).top[0]?.name ?? "";
+  st.busyUntil = fresh ? 0 : performance.now() + ms;
   const bar = { type: "bar", stack: "month", barCategoryGap: `${tune.barGap}%` };
   // The series as set, from their looks (monthlySeries)
   st.dress = (looks) => [
@@ -63,8 +73,7 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
   const looks = monthlySeries(st);
   // New artists over the same bars (a pin, the artist count): the bars stand still and only who fills them
   // changes, so the old chart fades out over the new one instead of the bars growing in again
-  const crossfade =
-    fresh && prev && prev.span === span && prev.rows.length === rows.length && +prev.rows[0]?.month === +rows[0]?.month && dur(MORPH_MS) > 0;
+  const crossfade = fresh && prev && prev.span === span && sameView(prev.view, view) && dur(MORPH_MS) > 0;
   // Rebuilding under an open tooltip (a click pinning a new artist in) leaves it filling a removed element
   if (fresh && prev) c.dispatchAction({ type: "hideTip" });
   if (crossfade) fadeOutFrame(el, t.surface);
@@ -73,8 +82,8 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
     {
       animation: !crossfade,
       animationDuration: ENTER_MS,
-      animationDurationUpdate: MORPH_MS,
-      animationEasingUpdate: EASE_IN_OUT.echarts,
+      animationDurationUpdate: ms,
+      animationEasingUpdate: ease.echarts,
       grid,
       tooltip: {
         ...tooltipBase(t),
@@ -96,29 +105,19 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
           return head + [...top, ...extra].map((a) => row(colorOf(a.name), pct(a.hours), a.name, lit.has(a.name))).join("");
         },
       },
-      xAxis: [
-        {
-          type: "category",
-          data: rows.map(tick),
-          ...baseAxis(t),
-          axisLabel: { color: t.muted, interval: 0 },
-          axisPointer: { triggerEmphasis: false },
-          splitLine: { show: false },
-        },
-        {
-          type: "category",
-          position: "top",
-          data: rows.map(captionOf),
-          axisLine: { show: false },
-          axisTick: { show: false },
-          splitLine: { show: false },
-          axisPointer: { show: false },
-          // Drawn as elements instead (paintCaptionMarks), so a lit artist's name can fade to the main ink
-          axisLabel: { show: false },
-        },
-      ],
+      // (each bar named under it, at its key)
+      xAxis: {
+        type: "value",
+        min: view[0],
+        max: view[1],
+        ...baseAxis(t),
+        axisLabel: { color: t.muted, customValues: rows.map((r) => r.k), formatter: (v) => (st.at.has(v) ? tick(rows[st.at.get(v)]) : "") },
+        axisPointer: { triggerEmphasis: false },
+        splitLine: { show: false },
+      },
       yAxis: {
         type: "value",
+        max: st.top,
         ...baseAxis(t),
         axisLine: { show: false },
         axisLabel: { color: t.muted, formatter: (v) => `${v} h` },
@@ -127,7 +126,8 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
     },
     // Colors and outlines fade with the bars' morph rather than snapping before it
     { notMerge: fresh },
-    fresh ? 0 : dur(MORPH_MS)
+    fresh ? 0 : ms,
+    ease.echarts
   );
   // The gray top series' artist is each bar's top one (looked up, not named in its data: ECharts matches data by
   // name, so a bar whose name changed would fade out where it stood instead of morphing with the others)
@@ -154,7 +154,7 @@ export function renderMonthly(el, rows, names = [], slots = [], pins = null, hov
   const pick = (x, y) => {
     let n = slice;
     const inColumn = x >= grid.left && x <= el.clientWidth - grid.right && y <= el.clientHeight - grid.bottom;
-    const i = inColumn ? Math.round(c.convertFromPixel({ gridIndex: 0 }, [x, Math.max(y, grid.top)])[0]) : null;
+    const i = inColumn ? st.at.get(Math.round(c.convertFromPixel({ gridIndex: 0 }, [x, Math.max(y, grid.top)])[0])) : null;
     if (n == null && rows[i]) {
       const top = barView(st, rows[i]).top[0]?.name;
       if (pickable(top)) n = top;
@@ -285,9 +285,9 @@ function monthlySeries(st) {
   const edge = (col, on) => (on ? { borderColor: col, borderWidth: 1.5 } : { borderColor: t.surface, borderWidth: 1 });
   const radius = { borderRadius: [1.5, 1.5, 0, 0] };
   // A zero-height bar still strokes its outline, so an emptied bar keeps it only while it shrinks (settleMonthly
-  // takes it off after)
+  // takes it off after). Each bar at its key, and named by it, so ECharts carries a bar to its key's new place
   const items = (id, values) =>
-    values.map((v, i) => ({ value: v, ...(v > 0 || st.last?.get(id)?.[i] > 0 ? {} : { itemStyle: { borderWidth: 0 } }) }));
+    values.map((v, i) => ({ name: String(rows[i].k), value: [rows[i].k, v], ...(v > 0 || st.last?.get(id)?.get(rows[i].k) > 0 ? {} : { itemStyle: { borderWidth: 0 } }) }));
   const tops = rows.map((r) => barView(st, r).top[0]);
   const shown = names.map((n, k) =>
     rows.map((r, i) => n !== tops[i]?.name && r.by[k] > 0 && (!st.other || lit.has(n) || r.by[k] >= FOLD * r.hours))
@@ -316,7 +316,7 @@ function monthlySeries(st) {
   const uncharted = rows.map((r, i) => (tops[i] && !names.includes(tops[i].name) ? tops[i].hours : 0));
   const top = { id: "top", itemStyle: { color: mix(t.surface, t.other, 0.6), ...edge(t.other, false), ...radius }, data: items("top", uncharted) };
   // The gray never dims either: it's the rest of the month, whoever is lit
-  const gray = { id: "rest", itemStyle: { color: mix(t.surface, t.other, 0.35), ...edge(t.other, false) }, data: rest };
+  const gray = { id: "rest", itemStyle: { color: mix(t.surface, t.other, 0.35), ...edge(t.other, false) }, data: rest.map((v, i) => ({ name: String(rows[i].k), value: [rows[i].k, v] })) };
   return [gray, ...slices, ...topBlocks, top];
 }
 
@@ -327,8 +327,16 @@ function monthlySeries(st) {
 // middle; lines joining or leaving a strip that stays grow from or shrink to their seam with it; the strips'
 // lengths morph with the bars. still: place them without tweening (a resize).
 const LINE_H = 2;
+// Where the plot puts the bars, from the view (so a slide's frames place everything as its bars are): mid(k), the
+// middle of key k's column, and unit, a column's width
+function cols(el, st) {
+  const { grid, view } = st, w = instances.get(el)?.getWidth() || el.clientWidth;
+  const unit = (w - grid.left - grid.right) / (view[1] - view[0]), x0 = grid.left - view[0] * unit;
+  return { unit, mid: (k) => x0 + k * unit, left: grid.left, right: w - grid.right };
+}
+// The overlays keep to the plot's width, as the bars do, so a column sliding past its edge is cut there too
+const clipTo = (box, { left, right }, w) => (box.style.clipPath = `inset(-20px ${Math.max(0, w - right)}px 0 ${left}px)`);
 function paintUnderlines(el, st, still = false) {
-  const c = instances.get(el);
   let layer = el.querySelector(".month-lines");
   if (!layer) {
     layer = document.createElement("div");
@@ -339,29 +347,34 @@ function paintUnderlines(el, st, still = false) {
     el.appendChild(layer);
     new ResizeObserver(() => monthlyState.has(el) && paintUnderlines(el, monthlyState.get(el), true)).observe(el);
   }
-  const { rows, grid, names, off } = st;
+  const { rows, names, off } = st, at = cols(el, st), { unit, mid } = at;
+  const keys = rows.map((r) => r.k);
   const who = rows.map((r) => {
     const n = barView(st, r).top[0]?.name;
     return st.underline && names.includes(n) && !off.has(n) ? n : null;
   });
-  // What was drawn last ({ who, rects }), if it was over the same bars
-  const before = layer._drawn?.who.length === rows.length ? layer._drawn : null;
-  const was = before?.who ?? who.map(() => null);
-  const slot = (el.clientWidth - grid.left - grid.right) / Math.max(1, rows.length);
-  const bottom = `${el.clientHeight - grid.top + 4}px`;
+  // What was drawn last, by key ({ span, who, rects }), if it was of the same bar size
+  const before = layer._drawn?.span === st.span ? layer._drawn : null;
+  const was = keys.map((k) => before?.who.get(k) ?? null);
+  const bottom = `${el.clientHeight - st.grid.top + 4}px`;
   layer.classList.toggle("still", still);
-  while (layer.children.length > rows.length) layer.lastChild.remove();
-  while (layer.children.length < rows.length) {
-    const d = layer.appendChild(document.createElement("div"));
-    Object.assign(d.style, { position: "absolute", width: "0px", height: `${LINE_H}px`, bottom });
-  }
+  clipTo(layer, at, el.clientWidth);
+  // One line per bar, by its key, so it travels with its bar
+  const divs = (layer._divs ??= new Map());
+  for (const [k, d] of divs) if (!st.at.has(k)) (d.remove(), divs.delete(k));
+  const lines = keys.map((k) => {
+    let d = divs.get(k);
+    if (!d) {
+      d = layer.appendChild(document.createElement("div"));
+      Object.assign(d.style, { position: "absolute", width: "0px", height: `${LINE_H}px`, bottom });
+      divs.set(k, d);
+    }
+    return d;
+  });
   // Each line's [left, right]: its bar's whole column, halfway into the gaps either side, so lines keep one length
   // whatever their neighbours do (a joined one reaches half a pixel further left, so the seam doesn't show)
-  const rects = who.map((n, i) => {
-    if (n == null) return null;
-    const mid = c ? c.convertToPixel({ xAxisIndex: 0 }, i) : grid.left + slot * (i + 0.5);
-    return [mid - slot / 2 - (who[i - 1] != null ? 0.5 : 0), mid + slot / 2];
-  });
+  const rects = who.map((n, i) => (n == null ? null : [mid(keys[i]) - unit / 2 - (who[i - 1] != null ? 0.5 : 0), mid(keys[i]) + unit / 2]));
+  const beforeRects = keys.map((k) => before?.rects.get(k));
   // Where a run of lines that come (or go) grows from (or shrinks to): its seam with the part of its strip that
   // stays, else the run's middle. inRun picks the run; at holds where each of its lines is (or was)
   const stays = (j) => who[j] != null && was[j] != null;
@@ -379,7 +392,7 @@ function paintUnderlines(el, st, still = false) {
   who.forEach((n, i) => {
     if (n == null || was[i] != null || still) return;
     const x = anchor(i, (j) => who[j] != null && was[j] == null, rects);
-    const d = layer.children[i];
+    const d = lines[i];
     d.style.transition = "none";
     place(d, x, x);
     coming.push(d);
@@ -387,11 +400,11 @@ function paintUnderlines(el, st, still = false) {
   if (coming.length) void layer.offsetWidth;
   for (const d of coming) d.style.transition = "";
   who.forEach((n, i) => {
-    const d = layer.children[i];
+    const d = lines[i];
     if (n == null) {
       // Gone: shrinks to its anchor, keeping its color and ends
-      if (was[i] != null && !still) {
-        const x = anchor(i, (j) => was[j] != null && who[j] == null, before.rects);
+      if (was[i] != null && !still && beforeRects[i]) {
+        const x = anchor(i, (j) => was[j] != null && who[j] == null && beforeRects[j], beforeRects);
         place(d, x, x);
       } else d.style.width = "0px";
       return;
@@ -405,8 +418,8 @@ function paintUnderlines(el, st, still = false) {
       background: st.colorOf(n),
     });
   });
-  layer._drawn = { who, rects };
-  paintCaptionMarks(el, st);
+  layer._drawn = { span: st.span, who: new Map(keys.map((k, i) => [k, who[i]])), rects: new Map(keys.map((k, i) => [k, rects[i]])) };
+  paintCaptionMarks(el, st, still);
 }
 
 // The captions (each column's top artist), and behind them a wash over the columns of the pinned artists and of the
@@ -465,46 +478,61 @@ function fitLines(text, w, font, n) {
   return { lines, cut: true };
 }
 
-function paintCaptionMarks(el, st) {
-  const c = instances.get(el);
+function paintCaptionMarks(el, st, still = false) {
   let layer = el.querySelector(".month-caps");
   if (!layer) {
     layer = document.createElement("div");
     layer.className = "month-caps";
     // (placed here as well as in the stylesheet, so a cached stylesheet can't drop them in a heap)
     Object.assign(layer.style, { position: "absolute", inset: "0", pointerEvents: "none", zIndex: 2 });
-    layer.append(document.createElement("div"), document.createElement("div"), document.createElement("div"));
+    for (let j = 0; j < 3; j++) Object.assign(layer.appendChild(document.createElement("div")).style, { position: "absolute", inset: "0" });
     el.appendChild(layer);
   }
   const [marks, caps, fulls] = layer.children;
-  const { rows, grid, off } = st;
-  const slot = (el.clientWidth - grid.left - grid.right) / Math.max(1, rows.length);
+  const { rows, off } = st, at = cols(el, st), { unit: slot, mid } = at;
+  layer.classList.toggle("still", still);
+  // (the whole names, over the captions, may reach past the plot)
+  clipTo(marks, at, el.clientWidth);
+  clipTo(caps, at, el.clientWidth);
   // The top of the plot (the line sits 4-6px above it), and the axis
-  layer.style.setProperty("--gt", `${grid.top}px`);
-  layer.style.setProperty("--axis", `${el.clientHeight - grid.bottom}px`);
+  layer.style.setProperty("--gt", `${st.grid.top}px`);
+  layer.style.setProperty("--axis", `${el.clientHeight - st.grid.bottom}px`);
   const focus = st.picked ?? st.hovered;
   const pinned = (n) => n != null && !!st.pins?.has(n) && !off.has(n);
   const tops = rows.map((r) => barView(st, r).top[0]?.name ?? null);
   const mark = tops.map((n) => (st.underline && n != null && (pinned(n) || n === focus) ? n : null));
-  for (const [box, name] of [[marks, "mark"], [caps, "cap"], [fulls, "cap-full"]]) {
-    while (box.children.length > rows.length) box.lastChild.remove();
-    while (box.children.length < rows.length) box.appendChild(document.createElement("div")).className = name;
-  }
+  // Each column's wash, caption and whole name, by its key, so they travel with its bar
+  const els = (layer._cols ??= new Map());
+  for (const [k, e] of els) if (!st.at.has(k)) (e.mark.remove(), e.cap.remove(), e.full.remove(), els.delete(k));
+  const col = rows.map((r) => {
+    let e = els.get(r.k);
+    if (!e) {
+      const make = (box, name) => Object.assign(box.appendChild(document.createElement("div")), { className: name });
+      e = { mark: make(marks, "mark"), cap: make(caps, "cap"), full: make(fulls, "cap-full"), fit: "" };
+      els.set(r.k, e);
+    }
+    return e;
+  });
   caps.hidden = fulls.hidden = !st.underline;
-  const font = rows.length ? getComputedStyle(caps.children[0]).font : "";
-  const mids = rows.map((_r, i) => (c ? c.convertToPixel({ xAxisIndex: 0 }, i) : grid.left + slot * (i + 0.5)));
+  if (rows.length && !layer._font) layer._font = getComputedStyle(col[0].cap).font;
+  const font = layer._font ?? "";
+  const mids = rows.map((r) => mid(r.k));
   // Which columns' captions leave some of the name out (cut off, or shortened by cleanName)
   const cut = rows.map(() => false);
   rows.forEach((_r, i) => {
-    const mid = mids[i];
-    const cap = caps.children[i];
+    const { cap, mark: d } = col[i];
     const text = tops[i] ? cleanName(tops[i]) : "";
-    const fit = fitLines(text, slot - 6, font, CAP_LINES);
-    cut[i] = fit.cut || text !== (tops[i] ?? "");
-    cap.replaceChildren(...fit.lines.map((line) => Object.assign(document.createElement("span"), { textContent: line })));
+    // (fitted again only when its name or its column's width changed: a slide moves it each frame)
+    const fitKey = `${text}|${Math.round(slot)}`;
+    if (col[i].fit !== fitKey) {
+      const fit = fitLines(text, slot - 6, font, CAP_LINES);
+      col[i].fit = fitKey;
+      col[i].cut = fit.cut || text !== (tops[i] ?? "");
+      cap.replaceChildren(...fit.lines.map((line) => Object.assign(document.createElement("span"), { textContent: line })));
+    }
+    cut[i] = col[i].cut;
     cap.classList.toggle("lit", mark[i] != null);
-    Object.assign(cap.style, { left: `${mid - slot / 2 + 3}px`, width: `${Math.max(0, slot - 6)}px` });
-    const d = marks.children[i];
+    Object.assign(cap.style, { left: `${mids[i] - slot / 2 + 3}px`, width: `${Math.max(0, slot - 6)}px` });
     const n = mark[i];
     d.classList.toggle("on", n != null);
     if (n == null) return; // sinks away as it was, in its color
@@ -512,7 +540,7 @@ function paintCaptionMarks(el, st) {
     d.classList.toggle("hot", pinned(n) && n === focus);
     d.classList.toggle("jl", mark[i - 1] != null);
     d.classList.toggle("jr", mark[i + 1] != null);
-    Object.assign(d.style, { left: `${mid - slot / 2}px`, width: `${slot}px` });
+    Object.assign(d.style, { left: `${mids[i] - slot / 2}px`, width: `${slot}px` });
     d.style.setProperty("--c", st.colorOf(n));
   });
   // The whole name waits for the pointer to rest (a fade's length) on its artist, so sweeping across the chart doesn't
@@ -529,7 +557,7 @@ function paintCaptionMarks(el, st) {
         paintCaptionMarks(el, st);
       }, dur(FADE_MS));
   }
-  paintFullNames(el, caps, fulls, st.full, tops, cut, mids, slot, font);
+  paintFullNames(el, col.map((e) => e.cap), col.map((e) => e.full), st.full, tops, cut, mids, slot, font);
 }
 
 // Where the hovered (or pointed-at) artist's caption leaves some of their name out, the whole name in its place, in
@@ -539,6 +567,7 @@ function paintCaptionMarks(el, st) {
 // in place is the caption's own. Each run's name is the element of its first column, so moving between columns
 // crossfades rather than sliding text.
 function paintFullNames(el, caps, fulls, focus, tops, cut, mids, slot, font) {
+  // (caps, fulls: each column's caption and whole name, in the rows' order)
   const runs = [];
   if (focus != null)
     tops.forEach((n, i) => {
@@ -551,7 +580,7 @@ function paintFullNames(el, caps, fulls, focus, tops, cut, mids, slot, font) {
     let w = slot - 6, fit = fitLines(focus, w, font, CAP_LINES);
     while (fit.cut && w < maxW) fit = fitLines(focus, (w = Math.min(w + 8, maxW)), font, CAP_LINES);
     const left = Math.min(Math.max((mids[a] + mids[b]) / 2 - w / 2, 4), el.clientWidth - 4 - w);
-    const f = fulls.children[a];
+    const f = fulls[a];
     if (f.classList.contains("on")) return [left, left + w];
     // Arriving: laid out and clipped to its columns at once, then it opens out (.on)
     f.replaceChildren(...fit.lines.map((line) => Object.assign(document.createElement("span"), { textContent: line })));
@@ -564,8 +593,8 @@ function paintFullNames(el, caps, fulls, focus, tops, cut, mids, slot, font) {
     return [left, left + w];
   });
   const starts = new Set(runs.map(([a]) => a));
-  [...fulls.children].forEach((f, i) => f.classList.toggle("on", starts.has(i)));
-  [...caps.children].forEach((cap, i) => {
+  fulls.forEach((f, i) => f.classList.toggle("on", starts.has(i)));
+  caps.forEach((cap, i) => {
     const l = mids[i] - slot / 2 + 3, r = mids[i] + slot / 2 - 3;
     cap.classList.toggle("under", spans.some(([a, b]) => l < b && r > a));
   });
@@ -576,11 +605,12 @@ function paintFullNames(el, caps, fulls, focus, tops, cut, mids, slot, font) {
 // (after the work of a render), and a setOption while bars still move restarts their easing, a visible stutter.
 function settleMonthly(el, st, series) {
   const was = st.last;
-  st.last = new Map(series.filter((s) => s.id !== "rest").map((s) => [s.id, s.data.map((d) => d.value)]));
+  // (each series' values by key)
+  st.last = new Map(series.filter((s) => s.id !== "rest").map((s) => [s.id, new Map(s.data.map((d) => d.value))]));
   const c = instances.get(el);
   if (st.settle) c?.off("finished", st.settle);
   st.settle = null;
-  const emptied = [...st.last].some(([id, vs]) => vs.some((v, i) => v === 0 && was?.get(id)?.[i] > 0));
+  const emptied = [...st.last].some(([id, vs]) => [...vs].some(([k, v]) => v === 0 && was?.get(id)?.get(k) > 0));
   if (!emptied || !c) return;
   const settle = () => {
     c.off("finished", settle);
@@ -644,7 +674,7 @@ export function morphMonthly(el, look, toThumb, ms) {
     const r = c.getModel().getComponent("grid").coordinateSystem.getRect(), px = r.height / (max - lo);
     const at = (v) => r.y + r.height - (v - lo) * px;
     // (the thumbnail's bars, as wide as its gap leaves them in the card's columns)
-    const w = (r.width / st.rows.length) * (1 - parseFloat(look.gap) / 100);
+    const w = (r.width / (st.view[1] - st.view[0])) * (1 - parseFloat(look.gap) / 100);
     const views = st.rows.map((row) => barView(st, row));
     // Each series' share of the thumbnail's bars: the gray under the lit artists' slices and the top item, each
     // slice and the top item in its own series
