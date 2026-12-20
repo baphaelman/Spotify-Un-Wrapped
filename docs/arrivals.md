@@ -129,7 +129,7 @@ Measured with `PROFILE=console` on `dev/shot.py` around one click (Tracks view, 
   it waits for the change's morph. A paint asked for again keeps its place in the queue (`soon`), so repeated asks
   never put it off, and the chart Top … View's thumbnail draws for it doesn't ask every thumbnail to paint again.
   The quick thumbnails paint together, in one frame (thumbs.js `together`), first on a pan. While the period is
-  dragged the slow ones take turns with them rather than going first (they starved the rest until let-go). A change's
+  dragged each takes its own turn in what the frames leave (docs/motion.md, "A drag's frame comes first"). A change's
   tiles keep its beat (thumbs.js `pace`): a pan's remaining time on its curve, then the artists' morph after it; a
   let-go's chase, from its first tile's paint (period.js draws the last range and its artists as it's let go).
 - **Thumbnails slide with a pan** (a preset or a ‹ › step): Top … View, Hours per week and Discovery in one ECharts
@@ -287,6 +287,12 @@ the same scroll.
   did it per segment at the click and per label every frame (mix.js `resetSeg`, `segCard`: reset all, then read
   all; labels' middles read once). Per frame, write only. Pictures fly at one size by `transform` (`putFace`),
   never by `left`/`width`, which lays out and redraws the picture each frame.
+  Inside your top …'s rings read the plot's width once as the flight starts (sunburst.js `fly.W`) and write only
+  what changed: reading it each frame restyled the page every frame (throttled 4×, 1.0 s blocked → 0.44 s).
+- **No `:has()` that any change can match.** `.landing:has(#tm-when:empty)` made every DOM insertion anywhere (a
+  label's text, the period bar's timeline) restyle the whole page, ~5 ms each, ~1.9 s of a 1.5 s period drag.
+  Find such costs with `STYLE=1 python3 dev/motion_check.py <port> hand --trace` (what restyled, how many elements,
+  and who forced it).
 - **A pinned card's margin is 0.** gallery.js `fitRoom` reads the cards' margin off one not pinned; read off the
   flying mix, it re-fitted every graph mid-flight (a 150–230 ms frame).
 - **Pictures cost Spotify calls.** Each `test.html` load fetches uncached pictures; use `OFFLINE=1` unless pictures

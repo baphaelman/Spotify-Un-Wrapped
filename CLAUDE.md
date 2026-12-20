@@ -15,6 +15,8 @@ https://baphaelman.github.io/Spotify-Un-Wrapped/, deployed from `main` by `.gith
 - **Spend tokens like they're the owner's:** few, cropped screenshots; numbers over pictures where a tool gives them
   (`dev/motion_check.py`); if a bug won't reproduce in 2–3 tries, stop and ask instead of hunting.
 - **Artist and track names come from user files:** `textContent` in the DOM, `esc` in tooltip HTML.
+- **No `:has()` with `:empty`** (or anything every DOM change can affect): it restyled the whole page on every
+  insertion (docs/arrivals.md). Toggle a class from JS instead.
 - **Colors are CSS tokens in `css/style.css`** (`--series-1..10`, `--seq-*`, surfaces, inks), light and dark.
   `tokens()` (`colors.js`) reads them; a palette from `PALETTES` (`theme.js`) overrides `--series-*` on `<body>`.
 - **Chart palette:** at most 10 categorical colors; color follows the artist, never the rank; "Everyone else" is
@@ -166,6 +168,9 @@ python3 dev/motion_check.py <port> [slice|slice-back|smooth|drag|preset|custom .
 ```
 
 - **`motion_check.py`** prints frame times (lag) and the biggest one-frame jump (a cut) for the slow actions, offline.
+  `hand` drags the period as a hand does (moves by the clock, so a busy page skips them rather than stretching the drag)
+  and lists each graph's redraws; `--throttle 4` mimics the owner's loaded Mac, `GPU=1` draws canvases on the GPU as
+  Brave does, `--trace` (with `STYLE=1`) says what restyled and who forced it.
   Use it before and after any performance or animation change instead of judging from screenshots; its header
   explains the numbers. `custom --setup "<js>" --action "<js>"` measures anything else; `--open <card id>` opens a graph first, `--size w,h` sets the window.
 - **`EVAL`** inspects chart state, e.g. shapes stuck in a highlight:

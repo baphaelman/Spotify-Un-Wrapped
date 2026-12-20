@@ -30,6 +30,11 @@ matches what is moving.
   `animationDurationUpdate`, a JS tween, `flip`, `tweenNumber`; a card's CSS morphs through a class that swaps
   `--motion-morph`, as `#skips-card.chase`). A morph that restarts on every update must start from what is on screen
   (its current value, a bar's eased width), never from the previous update's target.
+- **A drag's frame comes first.** The bar, its timeline and the open graph draw in the frame's own work (period.js
+  `liveRender`, `liveSettle`); the gallery's thumbnails (and anything else queued with state.js `soon`) share what each
+  frame leaves, one at a time by their last cost, the one waiting longest first, and at least a quarter of the time
+  (`DRAG_SHARE`): on a slow or busy machine they update a few times a second rather than stall or hold the bar up.
+  The open graph's neighbours wait for the let-go. Measure with `motion_check.py <port> hand` (with `--throttle 4`).
 - **Nothing snaps.** Every change on screen tweens: positions, sizes, colors, outlines, opacity. Only a
   drag tracks the pointer directly. ECharts applies style changes instantly, so restyle charts with
   `setOptionFaded` (`FADE_MS` for hover, `MORPH_MS` alongside a data morph), never a bare `setOption`.
