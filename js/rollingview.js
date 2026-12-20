@@ -114,7 +114,15 @@ export function renderRollingChart(zoom, morph = false, look = null, followers =
   const kind = splitKind();
   const split = kind && { kind, names: partsOf(artists, kind) };
   const key = [state.dim, state.plays.length, window, grid, includeOther, ...artists, kind, JSON.stringify(split?.names)].join("\u0000");
-  if (rawMemo?.key !== key) rawMemo = { key, raw: agg.rolling(state.plays, artists, window, includeOther, grid, split) };
+  // With both its cards off screen (the gallery's stage), the chart itself waits, its artists and colors set below
+  // for everything that follows them; it's drawn afresh, at the period, as either card comes back. Its bands aren't
+  // worked out meanwhile (a drag's artist changes in the grid did it for nothing): only their dates are read, the
+  // same for any artists (dateKey)
+  const later = () => renderRollingChart(periodZoom(), false, null, false);
+  const away = putOff($("rolling-card"), later) && putOff($("hours-card"), later);
+  const dateKey = [state.dim, state.plays.length, window, grid].join("\u0000");
+  if (rawMemo?.key !== key && !(away && rawMemo?.dateKey === dateKey))
+    rawMemo = { key, dateKey, raw: agg.rolling(state.plays, artists, window, includeOther, grid, split) };
   const raw = rawMemo.raw;
   if (Number.isFinite(zoom?.[0])) zoom = clampZoom(zoom, raw.dates);
   const span = spanDays(zoom, raw.dates);
@@ -124,8 +132,8 @@ export function renderRollingChart(zoom, morph = false, look = null, followers =
   // Auto says which strength it has landed on
   const amount = agg.autoAmount(span);
   $("smoothify").options[0].textContent = `Auto · ${amount < 0.1 ? "Off" : amount < 0.4 ? "Low" : amount < 0.75 ? "Med" : amount < 1.5 ? "High" : "Max"}`;
-  let data = agg.blur(raw, sigma);
-  if (look?.stretch) data = cutTo(data, look.stretch);
+  let data = !away && agg.blur(raw, sigma);
+  if (data && look?.stretch) data = cutTo(data, look.stretch);
   const names = includeOther ? [...artists, "Everyone else"] : artists;
   state.chartNames = artists;
 
@@ -151,10 +159,6 @@ export function renderRollingChart(zoom, morph = false, look = null, followers =
   };
   // The chart's "Everyone else" is its own: the mix bar and the graphs below leave the rest out
   state.mixArgs = [artists, slots, false, pins]; // fresh before renderRolling, which can report a new selection
-  // With both its cards off screen (the gallery's stage), the chart itself waits, its artists and colors set above
-  // for everything that follows them; it's drawn afresh, at the period, as either card comes back
-  const later = () => renderRollingChart(periodZoom(), false, null, false);
-  const away = putOff($("rolling-card"), later) && putOff($("hours-card"), later);
   if (!away) renderRolling($("chart-rolling"), data, names, window, zoom, "share", includeOther, morph, pins, slots, curve);
   if (followers) {
     // the steps of a sweep change neither the artists nor their colors
