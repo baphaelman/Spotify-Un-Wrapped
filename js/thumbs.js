@@ -813,6 +813,10 @@ const seen = new IntersectionObserver((entries) => {
     } else near.delete(e.target);
   }
 }, { rootMargin: "25% 0px" });
+const inView = new Set(); // (on screen now: a drag's paints go to these first, without laying the page out to ask)
+const viewed = new IntersectionObserver((entries) => {
+  for (const e of entries) e.isIntersecting ? inView.add(e.target) : inView.delete(e.target);
+});
 // (a card's "Everyone else" toggle redraws its thumbnail with it: otherOn)
 document.addEventListener("change", (e) => {
   if (e.target.closest?.(".other-toggle")) paintThumbs();
@@ -820,6 +824,7 @@ document.addEventListener("change", (e) => {
 export function addThumb(id, el) {
   els.set(id, el);
   seen.observe(el);
+  viewed.observe(el);
 }
 
 // Each thumbnail draws a frame at a time (state.js soon), those on screen first; while a graph is open, the ones on
@@ -842,8 +847,9 @@ function paint() {
 const cost = new Map(); // thumbnail -> the most ms a paint of it has taken
 // (light: it's quick this time, as Top … View's and Hours per week's are, the chart already drawn, following it)
 // The quick ones paint together, in one frame, so a change moves them as one (a frame each, they set off one after
-// another, the last most of a pan late). While the period is dragged the slow ones take turns with them: each update
-// asks every tile again, and the slow ones going first every time left the rest still until the drag was let go.
+// another, the last most of a pan late). While the period is dragged each takes its own turn, those on screen first,
+// in what each frame leaves (state.js soon): together, or the slow ones first, they held frames up or left the rest
+// still until the drag was let go.
 function queue(id, light = false) {
   const el = els.get(id);
   if (!el) return;
@@ -851,6 +857,7 @@ function queue(id, light = false) {
   if (near.has(el) && el.offsetParent) {
     const slow = !light && (cost.get(el) ?? 0) > 16, r = slow && !drag.on && el.getBoundingClientRect();
     if (slide?.from.has(id) && !slide.landed.has(id)) soon(el, () => paintThumb(id), r ? 0 : -1); // (sliding: before it falls behind, quick ones first)
+    else if (drag.on) soon(el, () => paintThumb(id), inView.has(el) ? 0 : 1); // (each its own turn: state.js soon)
     else if (!slow) together(id);
     else if (!r) soon(el, () => paintThumb(id), 1);
     else if (r.bottom > 0 && r.top < innerHeight) soon(el, () => paintThumb(id), 0);
@@ -979,12 +986,14 @@ hooks.followThumbs = (range) => {
   calFollow(range, extent());
   rasterFollow(range);
 };
+let calNot = null; // a length of period the tile doesn't move for (not a strip), till the drag or pan ends
 function calFollow(range, span, from = range) {
   const el = els.get("calendar-card");
   if (!cal) {
-    if (!range || !el || !near.has(el) || !onScreen(el) || !state.mixArgs) return; // (near first: it doesn't lay the page out)
+    const len = range && Math.round(from.hi) - Math.round(from.lo);
+    if (!range || len === calNot || !el || !inView.has(el) || !onScreen(el) || !state.mixArgs) return void (range || (calNot = null)); // (inView first: it doesn't lay the page out)
     const r = calendarThumbMove(document.getElementById("chart-calendar"), everyArgs("calendar-card"), { lo: from.lo, hi: from.lo }).rest(Math.round(from.lo), Math.round(from.hi));
-    if (!r) return;
+    if (!r) return void (calNot = len);
     const res = r.m.shift - from.lo / 7;
     cal = { span, now: { left: r.m.left, cw: r.m.cw, ch: r.m.ch, res, frame: { ...r.frame }, top: r.top }, raf: 0, last: performance.now() };
   }

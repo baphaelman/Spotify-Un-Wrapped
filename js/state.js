@@ -379,10 +379,19 @@ export function holdIdle(on) {
 // older one but keeps its place: its time and rank, if sooner, so asking again never puts one off), none mid-flight
 // (holdIdle). The graph you're looking at draws in the change itself; then come the
 // grid's thumbnails on screen (thumbs.js, rank 1), the open graph's neighbours (gallery.js paintRank, 2) and the
-// thumbnails of the grid you'll go back to (3); the rest wait for idle moments, as above.
+// thumbnails of the grid it'll close onto (3); the rest wait for idle moments, as above.
+// While the period is dragged, the frame comes first: the bar, its timeline and the open graph draw in the frame's own
+// work (period.js), and these paints share what's left of each frame, each going if its last cost fits, the one asked
+// for longest ago first (so every thumbnail takes its turn). A frame with nothing left still gives them a share of
+// the time (DRAG_SHARE, saved up as credit): on a slow or busy machine they update a few times a second rather than
+// stall until let-go. The open graph's neighbours (rank 2 and up) wait for the let-go.
 const SOON_MS = 8;
+// (a paint costlier than CREDIT_MAX goes when the credit is full, and leaves it in debt, so a slow thumbnail goes
+// less often rather than taking more than the share)
+const DRAG_SHARE = 0.25, CREDIT_MAX = 60;
 const soonQ = new Map(); // key -> { paint, rank, at }
-let soonTimer = 0;
+const soonCost = new WeakMap(); // key -> what its paints have lately cost, ms
+let soonTimer = 0, frameAt = 0, frameGap = 1000 / 60, credit = 0, creditAt = 0;
 export function soon(key, paint, rank = 1, wait = 0) {
   const was = soonQ.get(key), at = performance.now() + wait;
   soonQ.set(key, { paint, rank: Math.min(rank, was?.rank ?? rank), at: Math.min(at, was?.at ?? at) });
@@ -393,18 +402,46 @@ function pumpSoon() {
   let at = Infinity;
   for (const x of soonQ.values()) at = Math.min(at, x.at);
   // (just after a frame is drawn, so the frame's own work goes first)
-  soonTimer = setTimeout(() => requestAnimationFrame(() => setTimeout(runSoon)), Math.max(0, at - performance.now()));
+  soonTimer = setTimeout(() => requestAnimationFrame((t) => {
+    // (the frame's length, from frames that came one after another: the shortest lately, 60 or 120 a second)
+    const gap = t - frameAt;
+    if (gap > 4 && gap < 40) frameGap = Math.min(frameGap * 1.02, gap);
+    frameAt = t;
+    setTimeout(runSoon);
+  }), Math.max(0, at - performance.now()));
 }
 function runSoon() {
   soonTimer = 0;
   const start = performance.now();
-  while (!idleHeld && performance.now() - start < SOON_MS) {
+  if (drag.on) {
+    credit = creditAt ? Math.min(CREDIT_MAX, credit + (start - creditAt) * DRAG_SHARE) : 0; // (each drag starts afresh)
+    creditAt = start;
+  } else creditAt = 0;
+  while (!idleHeld) {
     const now = performance.now();
+    if (!drag.on && now - start >= SOON_MS) break;
     let next = null;
-    for (const [key, x] of soonQ) if (x.at <= now && (!next || x.rank < next[1].rank)) next = [key, x];
+    for (const [key, x] of soonQ) {
+      if (x.at > now || (drag.on && x.rank >= 2)) continue;
+      if (!next || x.rank < next[1].rank || (drag.on && x.rank === next[1].rank && x.at < next[1].at)) next = [key, x];
+    }
     if (!next) break;
-    soonQ.delete(next[0]);
-    next[1].paint();
+    const [key, x] = next;
+    const cost = (typeof key === "object" && soonCost.get(key)) || 4;
+    let paid = false; // (from the credit, rather than what was left of the frame)
+    if (drag.on) {
+      const left = frameAt + frameGap - 2 - now; // (2: the browser's own share of the next frame)
+      if (cost > left) {
+        if (cost > credit && credit < CREDIT_MAX) break;
+        paid = true;
+      }
+    }
+    soonQ.delete(key);
+    const t0 = performance.now();
+    x.paint();
+    const took = performance.now() - t0;
+    if (typeof key === "object") soonCost.set(key, soonCost.has(key) ? soonCost.get(key) * 0.5 + took * 0.5 : took);
+    if (paid) credit -= took; // (in debt after a paint costlier than the credit: the share holds over time)
   }
   pumpSoon();
 }
