@@ -476,11 +476,11 @@ onPan((p) => {
   slideMonthly($("chart-monthly"), view, a + (b - a) * p.e);
 });
 // While the period window is dragged it slides too: drawn with the artists it had over the window and half its length
-// either side (whole bars: each frame lays out every bar drawn), then each frame its axis is the window's, a bar showing as much as the window covers of its
-// block; what was drawn as the drag started eases into it (MONTH_CHASE), and the hours' top chases the window's bars'
-// (on a log scale). The bars keep their heights under the window (one strip; those it had are kept as they were); a
-// window that leaves what's drawn draws more around it. Letting go lands it on the period as usual, on the drag's
-// tier: its edge bars' partial hours, then the new artists.
+// either side (whole bars; each frame lays out every bar drawn, so no more), then each frame its axis is the window's,
+// a bar showing as much as the window covers of its block; what was drawn as the drag started eases into it
+// (MONTH_CHASE), and the hours' top chases the window's bars' (on a log scale). The bars keep their heights under the
+// window (one strip; those it had are kept as they were); a window that leaves what's drawn draws more around it.
+// Letting go lands it on the period as usual, on the drag's tier: its edge bars' partial hours, then the new artists.
 const MONTH_CHASE = 120; // ms to cover most of the way
 let monthlyDrag = null; // { names, slots, span, other, caption, known: key -> row, rows, band, view, off, top, target, targetTop, raf, last }
 function dragMonthly(range) {
