@@ -107,6 +107,7 @@ A calendar of the period, each day tinted by its top artist and darker the more 
 For each of those artists, a bar of their plays in the period: the songs you picked yourself (clicked in a list), the
 ones that just came up next, and the ones you skipped, in shades of their color, with how often you picked and skipped
 them beside it. Hover for their hours and plays; click to pin. A switch adds everyone else, for comparison.
+The *Account data* export doesn't record skips or picks, so an artist I mostly know from one shows a dash.
 
 ### Community
 
