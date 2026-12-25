@@ -76,7 +76,10 @@ export function updateSkips(next) {
   card.hidden = !ctx.reasons && !ctx.reasonsLost;
   $("skips-note").hidden = !ctx.reasonsLost;
   $("skips-head").hidden = !ctx.reasons;
-  $("skips-sub").textContent = ctx.periodLabel;
+  // (plays added from an account export don't say, and aren't in the bars)
+  let mute = 0;
+  for (const e of ctx.reasons?.values() ?? []) mute += e.plays - e.said;
+  $("skips-sub").textContent = ctx.periodLabel + (mute >= 1 ? ` · without ${Math.round(mute).toLocaleString()} plays whose export doesn’t say` : "");
   // The look is a visual tweak: horizontal or vertical bars, their shades, and how thick
   card.dataset.look = tune.skipsLook;
   card.dataset.shades = tune.skipsShades;
@@ -89,7 +92,7 @@ export function updateSkips(next) {
   card.classList.toggle("chase", periodDrag());
   const totals = new Map(ctx.reasons ?? []);
   if (ctx.reasons && ctx.other) totals.set(OTHER, othersOf(ctx.reasons, new Set(ctx.names)));
-  const names = ctx.reasons ? [...ctx.names, ...(ctx.other ? [OTHER] : [])].filter((n) => !ctx.hidden.has(n) && totals.get(n)?.plays) : [];
+  const names = ctx.reasons ? [...ctx.names, ...(ctx.other ? [OTHER] : [])].filter((n) => !ctx.hidden.has(n) && totals.get(n)?.said) : [];
   const horizontal = tune.skipsLook !== 1;
   // Horizontal, the list keeps one height (room for 10 artists and Everyone else at 14px bars, or what the gallery's
   // open view has): rows share it, gliding to their new place and size, so the card never moves the page
@@ -120,7 +123,7 @@ export function updateSkips(next) {
     if (!r) { rows.set(name, (r = makeRow(name))); entering.push(name); }
     const i = ctx.names.indexOf(name);
     recolor(r.row, name === OTHER ? "var(--other)" : `var(--series-${(ctx.slots?.[i] ?? i) + 1})`, handed.has(name), tier);
-    const { plays: n, skip, pick, both, hours } = totals.get(name);
+    const { plays, said: n, skip, pick, both, hours } = totals.get(name); // shares are of the plays that say
     // picked (and not skipped) / played through / skipped
     [pick - both, n - skip - pick + both, skip].forEach((v, k) => (r.parts[k].style.flexGrow = v / n));
     tweenNumber(r.pickEl, (pick / n) * 100, { format: (v) => pct(v / 100), ms: tier.ms, ease: tier.ease.js });
@@ -129,7 +132,7 @@ export function updateSkips(next) {
     const pinned = ctx.pins.has(name);
     r.row.classList.toggle("pinned", pinned);
     r.row.classList.toggle("other", name === OTHER);
-    r.row.title = `${name === OTHER ? "" : pinned ? "Click to unpin · " : "Click to pin · "}${r.shown} · ${fmtHours(hours)} · ${Math.round(n).toLocaleString()} plays · skipped ${pct(skip / n)} · picked ${pct(pick / n)}`;
+    r.row.title = `${name === OTHER ? "" : pinned ? "Click to unpin · " : "Click to pin · "}${r.shown} · ${fmtHours(hours)} · ${Math.round(plays).toLocaleString()} plays · skipped ${pct(skip / n)} · picked ${pct(pick / n)}`;
   });
   // Rows stay where they are in the page and take their place from \`order\` (the vertical grid) or --y (horizontal):
   // taking a row out and back in would cut short its parts' and place's transitions
@@ -164,7 +167,7 @@ export function updateSkips(next) {
   // The key's words sit over the middle of the top bar's parts, and glide with them
   const top = names.length ? totals.get(names[0]) : null;
   const keyParts = [...$("skips-head").querySelectorAll(".skips-key > span")];
-  if (top) [top.pick - top.both, top.plays - top.skip - top.pick + top.both, top.skip].forEach((v, k) => (keyParts[k].style.flexGrow = v / top.plays));
+  if (top) [top.pick - top.both, top.said - top.skip - top.pick + top.both, top.skip].forEach((v, k) => (keyParts[k].style.flexGrow = v / top.said));
   if (!horizontal) flip(before, new Map(names.map((n) => [n, rows.get(n).row])), { ms: tier.ms, easing: tier.ease.css });
   dim();
   // Clicking to pin re-renders the chart, which drops its hover; while the pointer is still here, light them again
@@ -178,8 +181,8 @@ export function skipsNow() {
   if (!ctx?.reasons) return [];
   const totals = new Map(ctx.reasons);
   if (ctx.other) totals.set(OTHER, othersOf(ctx.reasons, new Set(ctx.names)));
-  return [...ctx.names, ...(ctx.other ? [OTHER] : [])].filter((n) => !ctx.hidden.has(n) && totals.get(n)?.plays).map((name) => {
-    const { plays: n, skip, pick, both } = totals.get(name);
+  return [...ctx.names, ...(ctx.other ? [OTHER] : [])].filter((n) => !ctx.hidden.has(n) && totals.get(n)?.said).map((name) => {
+    const { said: n, skip, pick, both } = totals.get(name);
     const i = ctx.names.indexOf(name);
     return {
       name, shown: name === OTHER ? OTHER : ctx.title?.(name) ?? name, slot: name === OTHER ? null : ctx.slots?.[i] ?? i,
@@ -238,7 +241,7 @@ function resize(el, away, tier) {
 
 // Every artist not shown, summed (reasons holds every item in the period)
 function othersOf(reasons, shown) {
-  const sum = { plays: 0, skip: 0, pick: 0, both: 0, hours: 0 };
+  const sum = { plays: 0, said: 0, skip: 0, pick: 0, both: 0, hours: 0 };
   for (const [n, e] of reasons) if (!shown.has(n)) for (const k in sum) sum[k] += e[k];
   return sum;
 }

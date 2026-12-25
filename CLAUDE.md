@@ -61,6 +61,10 @@ All in `js/` unless noted; each file's own comments have the details.
 
 - `parse.js`: zip, folder or JSON → `{t, ms, artist, track, album, skipped, id, rs, re}` (rs, re: why a play began and ended),
   read in `parseworker.js` (a classic worker: JSZip loads there, not on the page) and handed back as typed columns.
+- `merge.js`: `combine` joins the remembered history and the exports just read (Settings → Add another export, or several
+  dropped at once), by the days each covers, never play by play: Spotify renames artists between exports. A full
+  ("Extended") export beats an account one (last year only, no albums, IDs or skips; its plays carry `acct`), and a
+  later full one replaces what account exports filled in. The owner's archive is full to Oct 25, 2026; their Dec 2026 zip is an account one.
 - `aggregate.js`: pure functions: top lists, monthly totals, the 7×24 clock, `rolling()`.
 - `charts.js`: re-exports the ECharts renderers in `charts/`: `core.js` (instances, axes, hover cards), `rolling.js`
   (`renderRolling`, where most of the complexity is, and Hours per week), `monthly.js`, `clock.js`, `discovery.js`

@@ -1321,6 +1321,7 @@ dialog pre {
 .guide-ring { position: fixed; z-index: 16; pointer-events: none; border-radius: 10px; box-shadow: 0 0 0 2px var(--accent), 0 0 14px 2px color-mix(in srgb, var(--accent) 40%, transparent); opacity: 0; transition: opacity var(--motion-fade) var(--ease-out); }
 .guide-ring.on { opacity: 1; }
 .controls-note { margin: 0; padding: 6px 8px 8px; font-size: 12px; color: var(--text-muted); }
+.controls-note.error { color: var(--series-8); }
 .controls-item { display: block; width: 100%; padding: 7px 8px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; text-align: left; }
 .controls-item[hidden] { display: none; }
 .controls-item:hover, .controls-item:focus-visible { background: var(--border); outline: none; }

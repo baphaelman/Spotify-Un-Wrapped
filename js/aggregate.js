@@ -55,17 +55,19 @@ export const isPick = (p) => p.rs === "clickrow";
 // Whether plays carry why they began and ended (an extended history read since parse.js kept the reasons)
 export const hasReasons = (plays) => plays.some((p) => p.rs !== undefined);
 
-// skip, pick: plays (weighted, as plays) skipped and picked; both: picked and then skipped
+// skip, pick: plays (weighted, as plays) skipped and picked; both: picked and then skipped; said: the plays that say
+// (an account export's, added to a full history by merge.js, don't)
 export function itemTotals(plays) {
   const m = new Map();
   for (const p of plays) {
     let e = m.get(p.artist);
-    if (!e) m.set(p.artist, (e = { hours: 0, ms: 0, plays: 0, n: 0, skip: 0, pick: 0, both: 0 }));
+    if (!e) m.set(p.artist, (e = { hours: 0, ms: 0, plays: 0, n: 0, skip: 0, pick: 0, both: 0, said: 0 }));
     const w = p.w ?? 1, s = isSkip(p), k = isPick(p);
     e.hours += p.ms / HOUR;
     e.ms += p.ms;
     e.plays += w;
     e.n++;
+    if (p.rs !== undefined) e.said += w;
     if (s) e.skip += w;
     if (k) e.pick += w;
     if (s && k) e.both += w;

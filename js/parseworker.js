@@ -1,8 +1,8 @@
 // Reads the dropped files off the page's thread (parse.js starts it), so unzipping and parsing a big history never
-// freezes the page: whatever the user dropped (zip, folder's files, JSON files) -> a flat list of plays:
+// freezes the page: whatever the user dropped (zip, folder's files, JSON files) -> each export's flat list of plays:
 // { t: epoch ms, ms: ms played, artist, track, album, skipped, id, rs, re }
 // A classic worker, not a module, so it can load JSZip with importScripts (see loadJSZip).
-// Messages out: { progress: text, frac: 0..1 } along the way, then { packed, key, left } (see pack, contentKey, parse)
+// Messages out: { progress: text, frac: 0..1 } along the way, then { sources: [{ full, packed, key, left }] } (see parse, pack, contentKey)
 // or { error }.
 
 // JSZip from cdnjs, fetched the first time a zip is dropped and run only if it matches the hash cdnjs publishes for it
@@ -38,8 +38,8 @@ function isHistoryFile(name) {
 // Unzipping and reading the files is the first half of the bar, parsing them the second
 const progress = (text, frac) => postMessage({ progress: text, frac });
 
-// Returns [{ name, text }] for every streaming-history JSON, unzipping as needed.
-async function collectJson(files) {
+// Returns [{ name, text, from }] for every streaming-history JSON, unzipping as needed; from: the zip or folder it's in
+async function collectJson(files, folders) {
   const out = [];
   for (const [i, file] of files.entries()) {
     const at = i / files.length, step = 1 / files.length;
@@ -48,11 +48,11 @@ async function collectJson(files) {
       const zip = await (await loadJSZip()).loadAsync(file);
       const entries = Object.values(zip.files).filter((e) => !e.dir && isHistoryFile(e.name));
       for (const [k, entry] of entries.entries()) {
-        out.push({ name: entry.name, text: await entry.async("string") });
+        out.push({ name: entry.name, text: await entry.async("string"), from: i });
         progress(`Unzipping ${file.name}…`, (at + (step * (k + 1)) / entries.length) / 2);
       }
     } else if (isHistoryFile(file.name)) {
-      out.push({ name: file.name, text: await file.text() });
+      out.push({ name: file.name, text: await file.text(), from: folders[i] });
       progress("Reading files…", (at + step) / 2);
     }
   }
@@ -91,10 +91,11 @@ async function contentKey(plays) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const accountTime = (r) => Date.parse(r.endTime.replace(" ", "T") + "Z");
 function normalizeAccount(r) {
   if (!r.artistName || r.artistName === "Unknown Artist") return null;
   return {
-    t: Date.parse(r.endTime.replace(" ", "T") + "Z"),
+    t: accountTime(r),
     ms: r.msPlayed || 0,
     artist: r.artistName,
     track: r.trackName || "Unknown track",
@@ -103,40 +104,40 @@ function normalizeAccount(r) {
   };
 }
 
-async function parse(files) {
-  const jsons = await collectJson(files);
+// The exports in the files: each zip or folder is one (two when it holds both kinds), kept apart as they may overlap
+async function parse(files, folders) {
+  const jsons = await collectJson(files, folders);
   if (!jsons.length) {
     throw new Error("No streaming history found. Look for files named Streaming_History_Audio_*.json.");
   }
-  const of = (re) => jsons.filter((j) => re.test(base(j.name)));
-  const extended = of(EXTENDED);
-  // The account export only covers the last year; if extended history is present it's a superset.
-  const use = extended.length ? extended : of(ACCOUNT);
-  const normalize = extended.length ? normalizeExtended : normalizeAccount;
-  const others = extended.length ? of(VIDEO) : of(ACCOUNT_PODCAST);
-
-  // left: the ms of podcasts and audiobooks in the files, which the graphs leave out (main.js says how much)
-  const plays = [], left = { podcast: 0, audiobook: 0 };
-  const count = (r) => {
-    if (r.episode_name || r.episode_show_name || r.spotify_episode_uri) left.podcast += r.ms_played || 0;
-    else if (r.audiobook_title || r.audiobook_chapter_title || r.audiobook_uri) left.audiobook += r.ms_played || 0;
-    else if (r.podcastName || r.episodeName) left.podcast += r.msPlayed || 0; // (account export)
-  };
-  const all = [...use, ...others];
-  for (const [i, j] of all.entries()) {
-    progress(`Reading ${base(j.name)} (${i + 1}/${all.length})…`, 0.5 + i / all.length / 2);
-    const music = i < use.length;
-    for (const r of JSON.parse(j.text)) {
-      const p = music ? normalize(r) : null;
-      if (p && !Number.isNaN(p.t)) plays.push(p);
-      else if (!p) count(r);
+  const sources = [];
+  let done = 0;
+  for (const from of new Set(jsons.map((j) => j.from))) {
+    const of = (re) => jsons.filter((j) => j.from === from && re.test(base(j.name)));
+    for (const [full, music, others] of [[true, of(EXTENDED), of(VIDEO)], [false, of(ACCOUNT), of(ACCOUNT_PODCAST)]]) {
+      // left: the podcasts and audiobooks in the files, which the graphs leave out (main.js says how much)
+      const plays = [], left = full ? { podcast: 0, audiobook: 0 } : [];
+      const count = (r) => {
+        if (!full) (r.podcastName || r.episodeName) && left.push([accountTime(r), r.msPlayed || 0]);
+        else if (r.episode_name || r.episode_show_name || r.spotify_episode_uri) left.podcast += r.ms_played || 0;
+        else if (r.audiobook_title || r.audiobook_chapter_title || r.audiobook_uri) left.audiobook += r.ms_played || 0;
+      };
+      for (const j of [...music, ...others]) {
+        progress(`Reading ${base(j.name)} (${++done}/${jsons.length})…`, 0.5 + (done - 1) / jsons.length / 2);
+        for (const r of JSON.parse(j.text)) {
+          const p = !music.includes(j) ? null : full ? normalizeExtended(r) : normalizeAccount(r);
+          if (p && !Number.isNaN(p.t)) plays.push(p);
+          else if (!p) count(r);
+        }
+      }
+      if (!plays.length) continue;
+      plays.sort((a, b) => a.t - b.t);
+      sources.push({ full, packed: pack(plays, full), key: full ? await contentKey(plays) : null, left });
     }
   }
-  if (!plays.length) throw new Error("Those files didn't contain any music plays.");
-  plays.sort((a, b) => a.t - b.t);
+  if (!sources.length) throw new Error("Those files didn't contain any music plays.");
   progress("Drawing your graphs…", 1);
-  const extendedPlays = normalize === normalizeExtended;
-  return { plays, extended: extendedPlays, key: extendedPlays ? await contentKey(plays) : null, left };
+  return sources;
 }
 
 // The plays as columns: typed arrays, handed over without a copy, and each string once. Posted as objects, the page
@@ -163,9 +164,8 @@ function pack(plays, extended) {
 
 onmessage = async (e) => {
   try {
-    const { plays, extended, key, left } = await parse(e.data.files);
-    const packed = pack(plays, extended);
-    postMessage({ packed, key, left }, Object.values(packed.cols).map((c) => c.buffer));
+    const sources = await parse(e.data.files, e.data.folders);
+    postMessage({ sources }, sources.flatMap((s) => Object.values(s.packed.cols).map((c) => c.buffer)));
   } catch (err) {
     postMessage({ error: err.message || String(err) });
   }

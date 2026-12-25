@@ -186,7 +186,7 @@
         <ol class="steps">
           <li><span>Ask Spotify for your data: in <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">Privacy settings</a>, check <em>Extended streaming history</em> and click <em>Request data</em></span></li>
           <li><span>Wait for the email, it can take a few days</span></li>
-          <li><span>Drop the zip below</span></li>
+          <li><span>Drop the zip below, with any older ones you kept: they join into one history</span></li>
         </ol>
         <label id="dropzone" class="dropzone" for="file-input">
           <input id="file-input" type="file" multiple accept=".json,.zip">
@@ -253,6 +253,8 @@
                   <p id="share-state" class="controls-note"></p>
                   <button id="share-toggle" class="controls-item" type="button" hidden>Share with community</button>
                   <button id="share-preview" class="controls-item" type="button">Preview shared data</button>
+                  <button id="add-export" class="controls-item" type="button" title="Add a newer or older Spotify export to this history: what's here stays, and nothing is counted twice">Add another export…</button>
+                  <p id="add-status" class="controls-note" role="status" hidden></p>
                   <button id="reset" class="controls-item danger" type="button" title="Forget the data remembered on this device and load new files">Forget my data</button>
                 </div>
                 <!-- The graphs' hidden variables, as sliders at the foot of each card (tune.js, main.js) -->

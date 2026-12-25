@@ -1,6 +1,7 @@
 import { parseFiles, filesFromDataTransfer } from "./parse.js";
+import { combine, accountOnly, OtherListener } from "./merge.js";
 import * as agg from "./aggregate.js";
-import { fmtH } from "./format.js";
+import { fmtH, fmtDay } from "./format.js";
 import { focusEvery } from "./every.js";
 import { focusArtist, focusMonthly, focusClock, focusDiscovery, onFocusChange, onSelectionChange, hiddenIn, setHidden, currentZoom } from "./charts.js";
 import { setBrushData, brushRange, glideBrushRange } from "./brush.js";
@@ -14,7 +15,7 @@ import * as api from "./api.js";
 import { savePlays, loadPlays, clearPlays, deviceKey } from "./store.js";
 import { forgetCovers } from "./covers.js";
 import { askGenres } from "./genres.js";
-import { $, state, startPan, onPan, noun, NOUN, START_WINDOW, RESIZES, extent, shownPlays, hooks, otherLabel, MAX_PINS, look } from "./state.js";
+import { $, state, startPan, onPan, noun, NOUN, START_WINDOW, RESIZES, extent, presetOf, shownPlays, hooks, otherLabel, MAX_PINS, look } from "./state.js";
 import { keyedPlays } from "./views.js";
 import "./theme.js"; // its controls wire themselves up
 import { openFromHash, resetGallery } from "./gallery.js"; // (first: it moves the graph cards into the gallery's tiles before anything draws)
@@ -47,30 +48,69 @@ function setStatus(msg, isError = false, frac = null) {
   $("status").classList.toggle("error", isError);
   $("load-bar").hidden = frac === null;
   if (frac !== null) $("load-bar").style.setProperty("--frac", frac);
+  // With a history open, the same words show in the settings, under "Add another export"
+  $("add-status").textContent = msg;
+  $("add-status").hidden = !msg;
+  $("add-status").classList.toggle("error", isError);
 }
 
+// The remembered history opening, if there's one: files read meanwhile wait for it, to be added to it
+let reopened = null;
+
+// Files read with the reader's own history open are added to it (merge.js), so a newer export never loses the older one;
+// from the landing page they start a new one
 async function load(files) {
+  if (!files.length) return;
+  await reopened;
+  const mine = state.raw && !state.sample;
   try {
+    if (mine) openControls();
     setStatus("Reading files…", false, 0);
-    const read = await parseFiles(files, (msg, frac) => setStatus(msg, false, frac));
-    const { plays, left } = read, key = read.key ?? (await deviceKey());
+    const sources = await parseFiles(files, (msg, frac) => setStatus(msg, false, frac));
+    const had = mine ? { plays: state.raw, key: state.oldKey ? null : state.key, left: state.left } : null;
+    const all = combine(had, sources), { plays, left } = all;
+    // (a full history remembered from before keys were saved stays without one until its own files are read again)
+    const key = all.key ?? (accountOnly(plays) ? await deviceKey() : null);
     // The full bar shows before the graphs' first draw takes the page's thread
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    await open(plays, false, key, left);
+    await open(plays, false, key, left, had && nextPeriod());
     savePlays(plays, key, left);
-    refreshShareState(await legacyKey(plays));
+    if (had) {
+      openControls(); // (opening the history closed them)
+      const more = plays.length - had.plays.length;
+      setStatus((more > 0 ? `Added ${more.toLocaleString()} plays.` : "No new plays in those files.") + ` Your history runs to ${fmtDay(agg.dayIndex(plays[plays.length - 1].t))}.`);
+    }
+    // (a summary shared under the key this history had before moves to its new one)
+    refreshShareState(had?.key && had.key !== state.key ? had.key : await legacyKey(plays));
   } catch (err) {
     console.error(err);
-    setStatus(err.message, true);
+    setStatus(!(err instanceof OtherListener) ? err.message
+      : mine ? "Those files look like someone else's listening, so they weren't added. To open them on their own, choose “Forget my data” first."
+      : "Those files look like two different people's listening. Load one person's at a time.", true);
   }
+}
+
+// The period once another export is added: one that ran to the history's end still does (All time, a stretch of the
+// same length, or the latest year), so the new plays show; any other stays. Asked before the new plays are in, it
+// returns a function that picks it after
+function nextPeriod() {
+  const { lo, hi } = state.range, was = presetOf(state.range), atEnd = hi === extent().hi;
+  return () => {
+    const e = extent();
+    if (was === "all") return e;
+    if (!atEnd) return { lo, hi };
+    return was ? null : { lo: Math.max(e.lo, lo + e.hi - hi), hi: e.hi }; // (null: showDashboard's latest year)
+  };
 }
 
 // The page opens as the address left it (link.js): its view, period, artist count and pins, where this data has them
 // key: the community key (summary.js), or none for data remembered before keys were saved, which keeps the old one;
-// left: the ms of podcasts and audiobooks in the files (parse.js), which the graphs leave out
-async function open(plays, sample = false, key = null, left = null) {
+// left: the ms of podcasts and audiobooks in the files (parse.js), which the graphs leave out; period: what picks the
+// period in place of the address (nextPeriod)
+async function open(plays, sample = false, key = null, left = null, period = null) {
   state.raw = plays;
-  sayLeftOut(left);
+  state.left = left;
+  sayLeftOut(left, !sample && accountOnly(plays));
   state.sample = sample;
   const link = readLink();
   state.pinned = [];
@@ -93,18 +133,20 @@ async function open(plays, sample = false, key = null, left = null) {
   state.shared = null;
   setStatus("");
   syncSample();
-  showDashboard(link.range);
+  showDashboard(period ? period() : link.range);
   if (state.dim === "genre") startGenres();
 }
 
-// Keep the note about omitted audio next to the charts, separate from the feedback link.
-function sayLeftOut(left) {
+// Keep the note about omitted audio next to the charts, separate from the feedback link. An account export's year
+// looks like the whole history gone missing, so it says why, and how to get the rest
+function sayLeftOut(left, yearOnly) {
   const h = (k) => (left?.[k] || 0) / 3.6e6;
   const parts = [["podcasts", h("podcast")], ["audiobooks", h("audiobook")]].filter(([, hours]) => hours >= 1 / 60);
   const what = parts.map(([w]) => w).join(" and ");
-  $("left-out").textContent = parts.length
+  const year = yearOnly ? "These files are Spotify’s “Account data”, which only holds the last year. For the rest, add an older export (Settings → Add another export), or ask Spotify for “Extended streaming history”. " : "";
+  $("left-out").textContent = year + (parts.length
     ? `${what[0].toUpperCase() + what.slice(1)} aren't in these graphs (${parts.map(([, hours]) => fmtH(hours)).join(" and ")} in your files). `
-    : "";
+    : "");
 }
 
 // The sample data: opened from the landing page, never saved on this device (so a visitor's own remembered plays
@@ -153,20 +195,23 @@ function ensureLanding() {
 function syncSample() {
   syncShare();
   $("tab-you").textContent = state.sample ? "Sample stats" : "Your stats";
-  $("share-preview").hidden = state.sample;
+  $("share-preview").hidden = $("add-export").hidden = state.sample;
   $("reset").textContent = state.sample ? "Use my own data" : "Forget my data";
   $("reset").title = state.sample ? "Leave the sample data and load your own files" : "Forget the data remembered on this device and load new files";
 }
 
 // Returning visitor: reopen the data remembered on this device, or the sample data if the address asks for it
-(async () => {
-  if (wantsSample()) return openSample();
-  ensureLanding();
+async function reopen() {
   const saved = await loadPlays();
   if (!saved || state.plays) return;
   await open(saved.plays, false, saved.key, saved.left);
   refreshShareState();
-})();
+}
+if (wantsSample()) openSample();
+else {
+  ensureLanding();
+  reopened = reopen().catch(console.error);
+}
 
 const dz = $("dropzone");
 dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("over"); });
@@ -179,7 +224,12 @@ dz.addEventListener("drop", async (e) => {
 // Dropping anywhere on the landing page shouldn't navigate the browser to the file
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => e.preventDefault());
-$("file-input").addEventListener("change", (e) => load([...e.target.files]));
+$("file-input").addEventListener("change", (e) => {
+  const files = [...e.target.files];
+  e.target.value = ""; // (so picking the same file again is heard)
+  load(files);
+});
+$("add-export").addEventListener("click", () => $("file-input").click());
 // Remembered plays from before the reasons were kept: reading the files again brings the skips and picks
 $("skips-reread").addEventListener("click", () => $("file-input").click());
 $("skips-other").addEventListener("change", () => state.mixArgs && renderMix(...state.mixArgs));
@@ -198,17 +248,20 @@ $("reset").addEventListener("click", async () => {
     clearPlays();
     forgetCovers();
   }
+  const leaving = state.sample;
   state.sample = false;
   state.raw = state.plays = state.key = state.shared = null;
   state.pinned = [];
   state.artists = [];
   state.colorSlots = new Map();
   state.dims = new Map();
-  $("file-input").value = "";
+  setStatus("");
   clearLink();
   syncSample();
   showView("you");
   resetGallery();
+  // Leaving the sample goes back to the reader's own history, if this device remembers one
+  if (leaving) reopened = reopen().catch(console.error);
 });
 
 // ---------- Views ----------
@@ -262,7 +315,11 @@ function closeControls(refocus = false) {
   if (refocus) $("controls-button").focus();
 }
 
-$("controls-button").addEventListener("click", () => ($("controls-panel").hidden ? openControls() : closeControls()));
+$("controls-button").addEventListener("click", () => {
+  if (!$("controls-panel").hidden) return closeControls();
+  if ($("load-bar").hidden) $("add-status").hidden = true; // (what the last added export said)
+  openControls();
+});
 $("card-open").addEventListener("click", () => {
   closeControls();
   openCardMaker();

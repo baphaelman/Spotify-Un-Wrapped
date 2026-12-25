@@ -12,6 +12,7 @@ I wanted to see how my taste changed between Spotify Wrapped releases. Drag the 
 
 1. Request your data: go to [Spotify's privacy settings](https://www.spotify.com/account/privacy/), scroll to *Download your data*, check **Extended streaming history** and click *Request data*. Spotify emails you a zip, usually within a few days
 2. Open the site and drop in `my_spotify_data.zip`, its unzipped folder, or the `Streaming_History_Audio_*.json` files. The older *Account data* export (`StreamingHistory_music_*.json`, last year only) works too
+3. Got a newer export later? Choose *Add another export* in settings: it joins the history you already have, whichever kind it is, and nothing is counted twice. You can also drop several exports at once
 
 It's all about music: podcasts and audiobooks aren't in the graphs, but the page tells you how many hours of them your files had.
 
