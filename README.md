@@ -16,7 +16,7 @@ I wanted to see how my taste changed between Spotify Wrapped releases. Drag the 
 
 It's all about music: podcasts and audiobooks aren't in the graphs, but the page tells you how many hours of them your files had.
 
-The first page opens on my own history: my top artists over the years, drawn like the timeline at the top of the page, with a window to drag through it a month, a season or a year at a time and see how much I listened and who I played most then. *Explore this month* (or season, or year) opens the whole page on it, with that artist pinned. Once you load your own history, you can choose whether to share a summary.
+The first page opens on my own history: eight of my top artists over the years, compared with each other, drawn like the timeline at the top of the page, with a window to drag through it a month, a season or a year at a time and see how much I listened and who I played most then. *Explore this month* (or season, or year) opens the whole page on it, with that artist pinned. Once you load your own history, you can choose whether to share a summary.
 
 **Your browser reads your export locally.** It remembers your plays until you choose *Forget my data* in settings. To look up artwork and genres, the app sends artist names, music titles or track IDs to online services. The Community tab explains what you can share separately.
 

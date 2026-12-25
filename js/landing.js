@@ -1,5 +1,5 @@
 // The landing page's Time Machine: the author's sample history (months.js, made by dev/make_months.py) as the period
-// bar's timeline in small, my top artists' shares of what they played stacked in their colors, dragged or keyed
+// bar's timeline in small, eight chosen top artists' shares of their hours together stacked in their colors, dragged or keyed
 // through a month, season or year at a time (the presets above it) to see that stretch's hours and top artist. A window
 // glides to the stretch picked (CSS, on the chase tier: each move cut short by the next; a new length grows or shrinks
 // it on the morph tier), the top artist's band is shaded if they have one, the hours count to the new stretch's and the
@@ -259,7 +259,7 @@ function syncKey() {
   const n = WAVES.artists.length - hidden.size;
   all.setAttribute("aria-checked", !hidden.size ? "true" : n ? "mixed" : "false");
   all.setAttribute("aria-disabled", !hidden.size);
-  all.title = hidden.size ? "Show all my top artists" : "Click an artist's color to leave out one you don't want to compare";
+  all.title = hidden.size ? "Show all eight artists" : "Click an artist's color to leave out one you don't want to compare";
   all.setAttribute("aria-label", all.title);
   all.querySelector(".all-glyph").classList.toggle("plus", hidden.size > 0);
 }

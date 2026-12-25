@@ -80,7 +80,7 @@ def rolling_graph(df, n=15, window=30):
         smoothed = smoothed.dropna()
         
 
-        # Calculate proportions from smoothed hours
+        # Calculate proportions from smoothed hours: shares of the top N artists' time, not of all listening
         proportions = smoothed.div(
             smoothed.sum(axis=1).replace(0, float("nan")),
             axis=0
@@ -115,7 +115,7 @@ def rolling_graph(df, n=15, window=30):
         fig.update_traces(
             hovertemplate=(
                 "%{fullData.name}<br>"
-                "Proportion: %{y:.1%}<br>"
+                f"Share among top {len(top_artists)} artists: %{{y:.1%}}<br>"
                 "Listening hours: %{customdata[0]:.1f}"
                 "<extra></extra>"
             )
@@ -123,7 +123,7 @@ def rolling_graph(df, n=15, window=30):
     
         fig.update_layout(
             yaxis=dict(
-                title="Proportion of Listening Time",
+                title=f"Share of Listening Among the Top {len(top_artists)} Artists",
                 tickformat=".0%",
                 range=[0, 1]
             ),
